@@ -1,5 +1,5 @@
 // Kitchen: conveyor-belt order game.
-// Tap a lane: its top run of matching food slides onto the looping belt.
+// Tap a lane: its top dish slides onto the looping belt (one dish per tap).
 // Customers around the belt grab the food they ordered as it passes.
 // Serve every customer to clear the level. Jam the belt and the level is lost.
 
@@ -66,7 +66,6 @@ export function buildLevel(L) {
   return { p, orders, lanes };
 }
 
-const runLength = (lane) => { let n = 0; while (n < lane.length && lane[n] === lane[0]) n++; return n; };
 
 // ---------- geometry ----------
 function computeGeometry() {
@@ -214,8 +213,7 @@ function seatNext(seat) {
 function renderLanes() {
   const box = $('lanes');
   box.innerHTML = S.lanes.map((lane, i) => {
-    const run = runLength(lane);
-    const items = lane.slice(0, VISIBLE).map((t, k) => `<span class="li${k < run ? ' run' : ''}">${t}</span>`).join('');
+    const items = lane.slice(0, VISIBLE).map((t, k) => `<span class="li${k === 0 ? ' run' : ''}">${t}</span>`).join('');
     return `<button class="lane" data-lane="${i}">${items}<small>${lane.length > VISIBLE ? `+${lane.length - VISIBLE}` : ''}</small></button>`;
   }).join('');
 }
@@ -236,7 +234,7 @@ function tapLane(i) {
   if (!S || S.over || S.paused) return;
   const lane = S.lanes[i];
   if (!lane.length) return;
-  const run = runLength(lane);
+  const run = 1; // one dish per tap
   if (used() + run > S.p.capacity) {
     const el = $('lanes').children[i];
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
@@ -348,7 +346,7 @@ function checkJam() {
   if (!wanted.size) return;
   if (S.slots.some((s) => s && wanted.has(s.type)) || S.queue.some((t) => wanted.has(t))) return;
   const u = used();
-  if (S.lanes.some((l) => l.length && u + runLength(l) <= S.p.capacity)) return;
+  if (u < S.p.capacity && S.lanes.some((l) => l.length)) return;
   lose();
 }
 
