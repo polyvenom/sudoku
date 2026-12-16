@@ -22,7 +22,7 @@ let raf = 0;
 function loadData() {
   try { return { level: 1, cleared: 0, ...JSON.parse(localStorage.getItem(deps.keyFor('kitchen')) || '{}') }; } catch { return { level: 1, cleared: 0 }; }
 }
-const saveData = () => localStorage.setItem(deps.keyFor('kitchen'), JSON.stringify(data));
+const saveData = () => { localStorage.setItem(deps.keyFor('kitchen'), JSON.stringify(data)); deps.markDirty(); };
 
 // ---------- level design ----------
 export function levelParams(L) {

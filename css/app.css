@@ -378,3 +378,19 @@ body.in-game #screen-kitchen { padding-bottom: calc(var(--safe-bottom) + 6px); o
 .lane:active { filter: brightness(1.08); }
 .lane.shake { animation: shake .35s; }
 @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.profile-sync { margin: 0; text-align: center; font-size: 13px; color: var(--ink-2); min-height: 16px; }
+.profile-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.profile-actions .btn { font-size: 14px; min-height: 40px; background: var(--surface); }
+.btn.danger { color: var(--error); }
+.pswitch { font-size: 13px; color: var(--accent); font-weight: 600; }
+.wseg { align-self: stretch; }
+.wseg button { flex: 1; padding: 9px 6px; font-size: 14px; }
+.pin-in { letter-spacing: 6px; text-align: center; }
+.pin-in::placeholder { letter-spacing: 0; }
+.form-error { margin: 0; color: var(--error); font-size: 14px; min-height: 18px; }
+.profile-btn { position: relative; }
+.sync-dot { position: absolute; right: 2px; bottom: 4px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg); background: var(--ink-3); }
+body[data-sync='synced'] .sync-dot { background: #4caf50; }
+body[data-sync='syncing'] .sync-dot, body[data-sync='pending'] .sync-dot { background: #e1a22a; }
+body[data-sync='offline'] .sync-dot { background: var(--ink-3); }
+body[data-sync='signedout'] .sync-dot { background: var(--error); }

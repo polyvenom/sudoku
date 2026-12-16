@@ -9,7 +9,8 @@ const KEYS = { settings: P.keyFor('settings'), game: P.keyFor('game'), daily: P.
 const load = (k, fallback) => {
   try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
 };
-const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn(e); } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); P.markDirty(); } catch (e) { console.warn(e); } };
+const clearGameSlot = () => store(KEYS.game, { status: 'none', updatedAt: Date.now() });
 
 const DEFAULT_SETTINGS = {
   theme: 'auto', mistakeLimit: true, autoCheck: true, highlightDup: true, highlightArea: true,
@@ -131,23 +132,24 @@ function makeGame({ puzzle, solution, diff, seed, kind, date }) {
 }
 function saveGame() {
   if (!G) return;
+  G.updatedAt = Date.now();
   if (G.kind === 'daily') {
     daily[G.date] = { ...(daily[G.date] || {}), game: G.status === 'won' ? undefined : G };
     saveDaily();
   } else if (G.status === 'won') {
-    localStorage.removeItem(KEYS.game);
+    clearGameSlot();
   } else {
     store(KEYS.game, G);
   }
 }
-const savedClassic = () => { const g = load(KEYS.game, null); return g && g.status !== 'won' ? g : null; };
+const savedClassic = () => { const g = load(KEYS.game, null); return g && (g.status === 'playing' || g.status === 'lost') ? g : null; };
 
 function abandonClassic() {
   const g = savedClassic();
   if (!g) return;
   const moved = g.values.some((v, i) => v && !g.puzzle[i]);
   if (moved || g.status === 'lost') { statFor(g.diff).cur = 0; saveStats(); }
-  localStorage.removeItem(KEYS.game);
+  clearGameSlot();
 }
 
 async function newClassic(diffId) {
@@ -687,6 +689,8 @@ $('import-file').addEventListener('change', async (e) => {
       if (!P.DATA_KEYS.includes(name)) continue;
       if (v === null) localStorage.removeItem(P.keyFor(name)); else localStorage.setItem(P.keyFor(name), v);
     }
+    P.markDirty();
+    await P.push();
     location.reload();
   } catch { toast('That file is not a Sudoku backup'); }
   e.target.value = '';
@@ -697,27 +701,68 @@ let pickedAvatar = P.AVATARS[0];
 function renderAvatarPicker(containerId) {
   $(containerId).innerHTML = P.AVATARS.map((a) => `<button class="av${a === pickedAvatar ? ' on' : ''}" data-avatar="${a}" data-picker="${containerId}">${a}</button>`).join('');
 }
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const SYNC_TEXT = {
+  synced: '✓ Saved to the home server', syncing: 'Saving…', pending: 'Saving…', idle: '',
+  offline: 'Offline. Progress is kept on this phone and will save when you are back online.',
+  signedout: 'Signed out on the server. Sign in again to keep saving.',
+};
 function renderProfiles() {
   const me = P.active();
-  $('profile-list').innerHTML = P.profiles.map((p) => `
-    <div class="profile-row${me && p.id === me.id ? ' current' : ''}" data-profile="${p.id}">
-      <span class="pav">${p.avatar}</span><span class="pname">${p.name}</span>
-      ${me && p.id === me.id ? '<span class="pbadge">Playing</span><button class="pedit" data-profile-edit="' + p.id + '">Rename</button>' : ''}
-      <button class="pdel" data-profile-del="${p.id}" aria-label="Delete">✕</button>
-    </div>`).join('');
-  $('profile-name').value = '';
-  pickedAvatar = P.AVATARS[P.profiles.length % P.AVATARS.length];
-  renderAvatarPicker('profile-avatars');
+  $('profile-list').innerHTML = P.profiles.map((p) => {
+    const cur = me && p.id === me.id;
+    return `<div class="profile-row${cur ? ' current' : ''}" data-profile="${p.id}">
+      <span class="pav">${p.avatar}</span><span class="pname">${esc(p.name)}</span>
+      ${cur ? '<span class="pbadge">Playing</span>' : '<span class="pswitch">Switch</span>'}
+    </div>`;
+  }).join('');
+  $('profile-sync').textContent = SYNC_TEXT[P.getStatus()] || '';
 }
 function renderProfileButton() {
   const me = P.active();
-  $('profile-btn').innerHTML = me ? `<span>${me.avatar}</span>` : '<span>👤</span>';
+  $('profile-btn').innerHTML = `<span>${me ? me.avatar : '👤'}</span><i class="sync-dot"></i>`;
 }
-function showWelcome() {
+let welcomeMode = 'signin';
+function showWelcome(cancelable = false) {
   pickedAvatar = P.AVATARS[0];
   renderAvatarPicker('welcome-avatars');
+  setWelcomeMode(P.profiles.length ? 'signin' : welcomeMode);
+  $('welcome-cancel').classList.toggle('hidden', !cancelable);
+  $('welcome-name').value = '';
+  $('welcome-pin').value = '';
+  $('welcome-error').textContent = '';
   openModal('modal-welcome');
 }
+function setWelcomeMode(m) {
+  welcomeMode = m;
+  document.querySelectorAll('[data-wmode]').forEach((b) => b.classList.toggle('on', b.dataset.wmode === m));
+  $('welcome-avatars').classList.toggle('hidden', m !== 'new');
+  $('welcome-go').textContent = m === 'new' ? 'Create player' : 'Sign in';
+  $('welcome-pin').placeholder = m === 'new' ? 'Choose a 4-digit PIN' : '4-digit PIN';
+  $('welcome-error').textContent = '';
+}
+async function welcomeGo() {
+  const name = $('welcome-name').value.trim();
+  const pin = $('welcome-pin').value.trim();
+  const err = $('welcome-error');
+  if (!name) { err.textContent = 'Type your name.'; return; }
+  if (!/^\d{4}$/.test(pin)) { err.textContent = 'PIN must be 4 digits.'; return; }
+  $('welcome-go').disabled = true;
+  err.textContent = '';
+  const e = welcomeMode === 'new' ? await P.register(name, pin, pickedAvatar) : await P.login(name, pin);
+  $('welcome-go').disabled = false;
+  if (e) { err.textContent = e; return; }
+  location.reload();
+}
+P.onStatus((s) => {
+  document.body.dataset.sync = s;
+  if (!$('sheet-profiles').classList.contains('hidden')) $('profile-sync').textContent = SYNC_TEXT[s] || '';
+  if (s === 'signedout' && P.active()) toast('Please sign in again to keep saving', 3000);
+});
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !P.active() || document.body.classList.contains('in-game')) return;
+  if (await P.pull()) location.reload();
+});
 
 // ---------------- Events ----------------
 const actions = {
@@ -746,7 +791,7 @@ const actions = {
   'lose-new': () => {
     closeOverlays();
     statFor(G.diff).cur = 0; saveStats();
-    localStorage.removeItem(KEYS.game);
+    clearGameSlot();
     G = null;
     showTab('home');
     actions['new-game']();
@@ -756,38 +801,41 @@ const actions = {
     if (ok) { delete stats[statsTab]; saveStats(); renderStats(); }
   },
   'export-data': exportData,
-  'open-profiles': () => { renderProfiles(); openSheet('sheet-profiles'); },
-  'profile-add': () => {
-    const name = $('profile-name').value.trim();
-    if (!name) { toast('Type a name first'); return; }
-    const p = P.createProfile(name, pickedAvatar);
-    P.switchTo(p.id);
+  'open-profiles': () => { if (!P.active()) { showWelcome(false); return; } renderProfiles(); openSheet('sheet-profiles'); },
+  'profile-add': () => { closeOverlays(); showWelcome(true); },
+  'welcome-go': welcomeGo,
+  'welcome-cancel': () => closeOverlays(),
+  'profile-rename': async () => {
+    const name = prompt('New name', P.active().name);
+    if (!name || !name.trim()) return;
+    const e = await P.rename(name.trim());
+    if (e) toast(e, 2500); else { renderProfiles(); renderProfileButton(); }
   },
-  'welcome-start': () => {
-    const name = $('welcome-name').value.trim();
-    if (!name) { toast('Type your name'); return; }
-    const p = P.createProfile(name, pickedAvatar);
-    P.switchTo(p.id);
+  'profile-pin': async () => {
+    const cur = prompt('Current PIN');
+    if (!cur) return;
+    const pin = prompt('New 4-digit PIN');
+    if (!pin) return;
+    if (!/^\d{4}$/.test(pin)) { toast('PIN must be 4 digits'); return; }
+    const e = await P.changePin(cur, pin);
+    toast(e || 'PIN changed', 2500);
+  },
+  'profile-signout': async () => {
+    const me = P.active();
+    const ok = await confirmBox(`Sign out ${me.name}?`, 'Progress stays saved on the home server. Sign in again any time with the name and PIN.', 'Sign out');
+    if (!ok) return;
+    saveGame();
+    const e = await P.signOut(me.id);
+    if (e) toast(e, 3500);
   },
   'import-data': () => $('import-file').click(),
 };
 
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-avatar], [data-profile-edit], [data-profile-del], [data-profile], [data-action], [data-tab-link], [data-tab], [data-diff], [data-date], [data-stats], [data-setting], [data-theme-opt]');
+  const t = e.target.closest('[data-avatar], [data-wmode], [data-profile], [data-action], [data-tab-link], [data-tab], [data-diff], [data-date], [data-stats], [data-setting], [data-theme-opt]');
   if (!t) return;
   if (t.dataset.avatar) { pickedAvatar = t.dataset.avatar; renderAvatarPicker(t.dataset.picker); return; }
-  if (t.dataset.profileEdit) {
-    const name = prompt('New name', P.active().name);
-    if (name && name.trim()) { P.renameProfile(t.dataset.profileEdit, name, null); renderProfiles(); renderProfileButton(); }
-    return;
-  }
-  if (t.dataset.profileDel) {
-    const p = P.profiles.find((x) => x.id === t.dataset.profileDel);
-    confirmBox(`Delete ${p.name}?`, 'All of their games, dailies and stats will be erased.', 'Delete').then((ok) => {
-      if (ok) { P.deleteProfile(p.id); renderProfiles(); openSheet('sheet-profiles'); }
-    });
-    return;
-  }
+  if (t.dataset.wmode) { setWelcomeMode(t.dataset.wmode); return; }
   if (t.dataset.profile) {
     const me = P.active();
     if (!me || t.dataset.profile !== me.id) { saveGame(); P.switchTo(t.dataset.profile); }
@@ -853,9 +901,9 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 // ---------------- Boot ----------------
 applyTheme();
 renderProfileButton();
-Kitchen.init({ keyFor: P.keyFor, openModal, closeOverlays, toast, confirmBox, haptic, leave: () => showTab('kitchen') });
+Kitchen.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, confirmBox, haptic, leave: () => showTab('kitchen') });
 showTab('home');
-if (!P.active()) showWelcome();
+if (!P.active()) showWelcome(false);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});

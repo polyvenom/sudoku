@@ -1,8 +1,8 @@
 // Offline cache. Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'v3';
+const VERSION = 'v5';
 const CACHE = `sudoku-${VERSION}`;
 const FILES = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/profiles.js', 'js/kitchen.js',
+  './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/profiles.js', 'js/kitchen.js', 'js/boot.js', 'js/config.js', 'js/merge.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

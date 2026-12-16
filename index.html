@@ -197,22 +197,28 @@
   <div class="sheet hidden" id="sheet-profiles">
     <div class="sheet-handle"></div>
     <h2>Players</h2>
-    <p class="sheet-sub">Each player has their own games, dailies, streaks and stats.</p>
+    <p class="sheet-sub">Progress is saved on your home server under each player's name, so it follows them to any phone.</p>
     <div class="profile-list" id="profile-list"></div>
-    <h3 class="sheet-h3">Add a player</h3>
-    <input class="text-in" id="profile-name" maxlength="16" placeholder="Name" autocomplete="off">
-    <div class="avatars" id="profile-avatars"></div>
-    <button class="btn btn-secondary" data-action="profile-add">Add &amp; switch</button>
+    <p class="profile-sync" id="profile-sync"></p>
+    <div class="profile-actions">
+      <button class="btn btn-ghost" data-action="profile-rename">Rename</button>
+      <button class="btn btn-ghost" data-action="profile-pin">Change PIN</button>
+      <button class="btn btn-ghost danger" data-action="profile-signout">Sign out</button>
+    </div>
+    <button class="btn btn-secondary" data-action="profile-add">Add another player</button>
     <button class="btn btn-ghost" data-action="close-sheet">Done</button>
   </div>
 
   <div class="modal hidden" id="modal-welcome">
     <div class="win-burst">👋</div>
     <h2>Who's playing?</h2>
-    <p class="modal-sub">Your games, daily challenges and stats are saved under your name on this phone.</p>
-    <input class="text-in" id="welcome-name" maxlength="16" placeholder="Your name" autocomplete="off">
-    <div class="avatars" id="welcome-avatars"></div>
-    <button class="btn btn-primary" data-action="welcome-start">Start</button>
+    <div class="seg wseg"><button data-wmode="signin" class="on">I have a player</button><button data-wmode="new">New player</button></div>
+    <input class="text-in" id="welcome-name" maxlength="16" placeholder="Name" autocomplete="username" autocapitalize="words">
+    <input class="text-in pin-in" id="welcome-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4-digit PIN" autocomplete="current-password">
+    <div class="avatars hidden" id="welcome-avatars"></div>
+    <p class="form-error" id="welcome-error"></p>
+    <button class="btn btn-primary" id="welcome-go" data-action="welcome-go">Sign in</button>
+    <button class="btn btn-ghost hidden" id="welcome-cancel" data-action="welcome-cancel">Cancel</button>
   </div>
 
   <div class="modal hidden" id="modal-kitchen">
@@ -252,6 +258,6 @@
   <label class="haptic-hack" aria-hidden="true"><input type="checkbox" switch id="haptic-switch"></label>
   <input type="file" id="import-file" accept="application/json" class="hidden">
 </div>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/boot.js"></script>
 </body>
 </html>
