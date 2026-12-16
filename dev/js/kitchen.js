@@ -156,7 +156,7 @@ function start(L) {
   $('kitchen-play').classList.remove('hidden');
   S = {
     L, p, orders, lanes, nextOrder: 0, served: 0, goal: orders.length,
-    slots: new Array(p.capacity).fill(null), offset: 0, queue: [], flying: 0,
+    slots: new Array(p.capacity).fill(null), offset: 0, queue: [], // queue: dishes waiting at the belt entry {type, el, ready}
     seats: [], over: false, paused: false, last: performance.now(), pending: 0,
     faces: [],
   };
@@ -224,7 +224,22 @@ function renderLanes() {
   }).join('');
 }
 
-const used = () => S.slots.reduce((n, s) => n + (s ? 1 : 0), 0) + S.queue.length + S.flying;
+const used = () => S.slots.reduce((n, s) => n + (s ? 1 : 0), 0) + S.queue.length;
+
+// Where the q-th waiting dish sits: a short line just under the belt entry, fanning out left/right.
+function parkPos(q) {
+  const g = S.geo;
+  const side = q === 0 ? 0 : (q % 2 ? 1 : -1) * Math.min(3, Math.ceil(q / 2));
+  return { x: g.entry.x + side * ITEM * 0.72 - ITEM / 2, y: g.entry.y + g.track * 0.5 + ITEM * 0.12 - ITEM / 2 + (q > 6 ? 4 : 0) };
+}
+function layoutQueue() {
+  S.queue.forEach((q, i) => {
+    if (!q.ready) return; // still flying in; it settles into place when it lands
+    const p = parkPos(i);
+    q.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    q.el.style.zIndex = String(10 - Math.min(i, 9));
+  });
+}
 
 function renderHud() {
   const u = used();
@@ -249,7 +264,6 @@ function tapLane(i) {
   const src = (laneEl.querySelector('.li') || laneEl).getBoundingClientRect();
   const R = $('restaurant').getBoundingClientRect();
   const type = lane.shift();
-  S.flying++;
   const fly = document.createElement('div');
   fly.className = 'kfly';
   fly.innerHTML = dishImg(type);
@@ -257,28 +271,34 @@ function tapLane(i) {
   const sy = src.top - R.top + src.height / 2 - ITEM / 2;
   fly.style.transform = `translate(${sx}px, ${sy}px)`;
   $('restaurant').appendChild(fly);
+  const q = { type, el: fly, ready: false };
+  S.queue.push(q);
+  const target = parkPos(S.queue.length - 1);
   requestAnimationFrame(() => {
     fly.style.transition = 'transform .3s cubic-bezier(.3,.7,.4,1)';
-    fly.style.transform = `translate(${S ? S.geo.entry.x - ITEM / 2 : sx}px, ${S ? S.geo.entry.y - ITEM / 2 : sy}px)`;
+    fly.style.transform = `translate(${target.x}px, ${target.y}px)`;
   });
   setTimeout(() => {
-    fly.remove();
-    if (!S) return;
-    S.flying--;
-    S.queue.push(type);
+    if (!S || !fly.isConnected) return;
+    q.ready = true;
+    fly.style.transition = 'transform .22s ease';
+    fly.classList.add('waiting');
+    layoutQueue();
   }, 320);
   renderLanes();
   renderHud();
 }
 
-function makeItem(type, k) {
-  const el = document.createElement('div');
-  el.className = 'kitem';
+// The waiting dish itself slides onto the plate (same element, so it never disappears).
+function boardItem(q, k) {
+  const el = q.el;
+  el.className = 'kitem boarding';
+  el.style.zIndex = '';
   el.style.setProperty('--plate', PLATES[k % PLATES.length]);
-  el.innerHTML = '';
-  el.innerHTML = `<div class="pop">${dishImg(type)}</div>`;
-  $('restaurant').appendChild(el);
-  return { type, el };
+  el.style.transition = 'transform .14s ease-out';
+  el.innerHTML = `<div class="pop settle">${dishImg(q.type)}</div>`;
+  setTimeout(() => { el.style.transition = ''; el.classList.remove('boarding'); }, 150);
+  return { type: q.type, el };
 }
 
 function take(seat, item) {
@@ -346,8 +366,9 @@ function tick(t) {
   };
   for (let k = 0; k < S.slots.length; k++) {
     const s0 = (k * spacing + prev) % g.P;
-    if (!S.slots[k] && S.queue.length && crossed(s0, g.entryS)) {
-      S.slots[k] = makeItem(S.queue.shift(), k);
+    if (!S.slots[k] && S.queue.length && S.queue[0].ready && crossed(s0, g.entryS)) {
+      S.slots[k] = boardItem(S.queue.shift(), k);
+      layoutQueue();
     }
     const item = S.slots[k];
     if (!item) continue;
@@ -368,10 +389,10 @@ function tick(t) {
 }
 
 function checkJam() {
-  if (S.over || S.pending || S.flying) return;
+  if (S.over || S.pending || S.queue.some((q) => !q.ready)) return;
   const wanted = new Set(S.seats.filter((s) => s.state === 'active' && s.left > 0).map((s) => s.order));
   if (!wanted.size) return;
-  if (S.slots.some((s) => s && wanted.has(s.type)) || S.queue.some((t) => wanted.has(t))) return;
+  if (S.slots.some((s) => s && wanted.has(s.type)) || S.queue.some((q) => wanted.has(q.type))) return;
   if (used() < S.p.capacity && S.lanes.some((l) => l.length)) return;
   lose('Belt jammed!', 'The belt is full of food nobody at the counter wants.');
 }

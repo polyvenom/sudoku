@@ -19,7 +19,7 @@ export function levelParams(L, tune = {}) {
     chunkMin: 1,
     chunkMax: L <= 2 ? 4 : L <= 6 ? 3 : 2,             // shorter runs later = more digging
     capacity: Math.max(15, 17 - Math.floor(L / 5)),    // belt slots: L1 17 ... L10+ 15. Overfilling loses.
-    loopSecs: Math.max(9, 13 - L * 0.2),
+    loopSecs: Math.max(7.5, 11 - L * 0.2),             // seconds per lap
     noise: Math.min(5, 3 + L / 3),                     // how far food sits from when it's needed
     ...(typeof tune === 'function' ? tune(L) : tune),
   };
