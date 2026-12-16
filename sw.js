@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'v6';
+const VERSION = 'v7'; // keep in step with APP_VERSION in js/config.js
 const CACHE = `sudoku-${VERSION}`;
 const FILES = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/profiles.js', 'js/kitchen.js', 'js/boot.js', 'js/config.js', 'js/merge.js',
@@ -17,10 +17,17 @@ self.addEventListener('activate', (e) => {
   );
 });
 // Network first (so updates arrive when online), cache fallback (offline).
+// Only the app's own files. Save-server calls must always go to the network, never the cache.
+// cache: 'no-cache' makes the browser check GitHub for a newer file every time (cheap 304 if unchanged).
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  const fresh = e.request.mode === 'navigate'
+    ? new Request(url.href, { cache: 'no-cache', credentials: 'same-origin' })
+    : new Request(e.request, { cache: 'no-cache' });
   e.respondWith(
-    fetch(e.request)
+    fetch(fresh)
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));

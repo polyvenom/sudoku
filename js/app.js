@@ -1,6 +1,7 @@
 import {
   generate, DIFFICULTIES, diffById, hashString, ROW, COL, BOX, PEERS, UNITS, LogicBoard,
 } from './engine.js';
+import { APP_VERSION } from './config.js';
 import * as P from './profiles.js';
 import * as Kitchen from './kitchen.js';
 
@@ -900,12 +901,25 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 
 // ---------------- Boot ----------------
 applyTheme();
+$('app-version').textContent = APP_VERSION;
 renderProfileButton();
 Kitchen.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, confirmBox, haptic, leave: () => showTab('kitchen') });
 showTab('home');
 if (!P.active()) showWelcome(false);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Check for a new version on every open; switch to it straight away unless mid-game.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    reg.update();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    if (document.body.classList.contains('in-game')) toast('Update ready. It will apply next time you open the app.', 3000);
+    else location.reload();
+  });
 }
 window.__sudoku = { get game() { return G; } }; // for automated tests
