@@ -4,6 +4,8 @@
 // later ones share colours (taco/waffle/pie/burger/nachos) so higher levels need a sharper eye.
 export const DISHES = ['popcorn', 'snocone', 'egg', 'apple', 'broccoli', 'mangosteen', 'cherry', 'taco', 'waffle', 'pie', 'burger', 'nachos'];
 export const CUSTOMERS = ['chick', 'piglet', 'squid', 'crab', 'frog', 'yogafrog', 'caterpillar', 'croc', 'explorer', 'kitty', 'sloth'];
+// Per-character scale so every critter reads as the same size (measured from each image's painted area).
+export const CUSTOMER_SCALE = { chick: 0.9, piglet: 0.99, squid: 0.96, crab: 1.08, frog: 1.04, yogafrog: 0.84, caterpillar: 1.1, croc: 1.09, explorer: 1.06, kitty: 0.86, sloth: 1.0 };
 
 // Tuned with tools/kitchen-sim.mjs: random tapping always loses; a thoughtful player wins
 // ~100% to L10, ~85% at L13-17, ~75% beyond.
