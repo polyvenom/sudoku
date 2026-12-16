@@ -1,7 +1,7 @@
 import {
   generate, DIFFICULTIES, diffById, hashString, ROW, COL, BOX, PEERS, UNITS, LogicBoard,
 } from './engine.js';
-import { APP_VERSION } from './config.js';
+import { APP_VERSION, DEV } from './config.js';
 import * as P from './profiles.js';
 import * as Kitchen from './kitchen.js';
 
@@ -901,7 +901,8 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 
 // ---------------- Boot ----------------
 applyTheme();
-$('app-version').textContent = APP_VERSION;
+$('app-version').textContent = APP_VERSION + (DEV ? ' DEV' : '');
+if (DEV) { document.title = 'Sudoku DEV'; document.body.classList.add('dev'); }
 renderProfileButton();
 Kitchen.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, confirmBox, haptic, leave: () => showTab('kitchen') });
 showTab('home');

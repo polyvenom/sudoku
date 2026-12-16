@@ -394,3 +394,6 @@ body[data-sync='synced'] .sync-dot { background: #4caf50; }
 body[data-sync='syncing'] .sync-dot, body[data-sync='pending'] .sync-dot { background: #e1a22a; }
 body[data-sync='offline'] .sync-dot { background: var(--ink-3); }
 body[data-sync='signedout'] .sync-dot { background: var(--error); }
+/* Dev site marker */
+body.dev .brand::after { content: 'DEV'; margin-left: 8px; font-size: 11px; vertical-align: middle; background: #d1433b; color: #fff; padding: 3px 7px; border-radius: 8px; letter-spacing: 1px; }
+body.dev::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; background: #d1433b; z-index: 50; }

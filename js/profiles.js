@@ -1,11 +1,11 @@
 // Player accounts + cloud sync.
 // Each signed-in player keeps a local cache (sdk.<id>.<name>) so the app works offline;
 // changes are pushed to the save server and merged with other devices.
-import { API_BASE } from './config.js';
+import { API_BASE, PREFIX, DEV } from './config.js';
 import { mergeData } from './merge.js';
 
-const SESSIONS_KEY = 'sdk.sessions';
-const ACTIVE_KEY = 'sdk.active';
+const SESSIONS_KEY = `${PREFIX}.sessions`;
+const ACTIVE_KEY = `${PREFIX}.active`;
 export const DATA_KEYS = ['settings', 'game', 'daily', 'stats', 'kitchen'];
 export const AVATARS = ['🌸', '🦊', '🐱', '🐼', '🦉', '🐢', '🌻', '🍓', '⭐', '🐝', '🐬', '🍀'];
 
@@ -18,22 +18,22 @@ if (!profiles.length) activeId = null;
 else if (!profiles.some((p) => p.id === activeId)) { activeId = profiles[0].id; localStorage.setItem(ACTIVE_KEY, activeId); }
 
 export const active = () => profiles.find((p) => p.id === activeId) || null;
-export const keyFor = (name) => `sdk.${activeId || 'guest'}.${name}`;
-const metaKey = (id) => `sdk.${id}.meta`;
+export const keyFor = (name) => `${PREFIX}.${activeId || 'guest'}.${name}`;
+const metaKey = (id) => `${PREFIX}.${id}.meta`;
 const getMeta = () => read(metaKey(activeId), { rev: 0, dirty: 0 });
 const setMeta = (m) => write(metaKey(activeId), m);
 const saveSessions = () => write(SESSIONS_KEY, profiles);
 
 function localData(id = activeId) {
   const out = {};
-  for (const n of DATA_KEYS) { const v = localStorage.getItem(`sdk.${id}.${n}`); if (v !== null) out[n] = v; }
+  for (const n of DATA_KEYS) { const v = localStorage.getItem(`${PREFIX}.${id}.${n}`); if (v !== null) out[n] = v; }
   return out;
 }
 function writeLocal(data, id = activeId) {
   for (const n of DATA_KEYS) {
     const v = data[n];
-    if (v === null || v === undefined) localStorage.removeItem(`sdk.${id}.${n}`);
-    else localStorage.setItem(`sdk.${id}.${n}`, v);
+    if (v === null || v === undefined) localStorage.removeItem(`${PREFIX}.${id}.${n}`);
+    else localStorage.setItem(`${PREFIX}.${id}.${n}`, v);
   }
 }
 
@@ -188,7 +188,7 @@ export async function signOut(id) {
     if (getMeta().dirty) return 'Some progress has not reached the save server yet. Connect to the internet and try again.';
   }
   await api('POST', '/api/logout', {}, p.token, 3000);
-  for (const n of [...DATA_KEYS, 'meta']) localStorage.removeItem(`sdk.${id}.${n}`);
+  for (const n of [...DATA_KEYS, 'meta']) localStorage.removeItem(`${PREFIX}.${id}.${n}`);
   profiles = profiles.filter((x) => x.id !== id);
   saveSessions();
   if (id === activeId) {
@@ -205,6 +205,7 @@ export function switchTo(id) {
 
 // Data saved on this device by the earlier, local-only version.
 function legacyData() {
+  if (DEV) return null; // never pull the live site's old data into dev
   const old = read('sdk.profiles', []);
   const prefix = old.length ? `sdk.${old[0].id}.` : 'sdk.';
   const out = {};
@@ -212,6 +213,7 @@ function legacyData() {
   return Object.keys(out).length ? out : null;
 }
 function clearLegacy() {
+  if (DEV) return;
   const old = read('sdk.profiles', []);
   for (const p of old) for (const n of DATA_KEYS) localStorage.removeItem(`sdk.${p.id}.${n}`);
   for (const n of DATA_KEYS) localStorage.removeItem(`sdk.${n}`);

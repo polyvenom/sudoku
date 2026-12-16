@@ -1,6 +1,8 @@
 // Offline cache. Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'v7'; // keep in step with APP_VERSION in js/config.js
-const CACHE = `sudoku-${VERSION}`;
+const VERSION = 'v8'; // keep in step with APP_VERSION in js/config.js
+// Live and dev share one origin, so cache names carry the scope and each only clears its own.
+const SCOPE = self.registration.scope;
+const CACHE = `sudoku-${VERSION}-${SCOPE}`;
 const FILES = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/profiles.js', 'js/kitchen.js', 'js/boot.js', 'js/config.js', 'js/merge.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -12,7 +14,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && (k.endsWith(`-${SCOPE}`) || /^sudoku-v\d+$/.test(k))).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

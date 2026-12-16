@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sudoku DEV">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171c" media="(prefers-color-scheme: dark)">
+<title>Sudoku DEV</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME -->
+  <section class="screen" id="screen-home" data-tab="home">
+    <header class="topbar">
+      <button class="icon-btn profile-btn" id="profile-btn" data-action="open-profiles" aria-label="Players"></button>
+      <h1 class="brand">Sudoku</h1>
+      <button class="icon-btn" data-action="open-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.4a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.4a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5Z"/></svg>
+      </button>
+    </header>
+    <div class="home-body">
+      <div class="home-cards">
+      <div class="daily-card" data-action="play-today">
+        <div class="daily-card-top">
+          <div>
+            <div class="eyebrow">Daily Challenge</div>
+            <div class="daily-date" id="home-daily-date"></div>
+          </div>
+          <div class="daily-badge" id="home-daily-badge"></div>
+        </div>
+        <div class="daily-card-bottom">
+          <span id="home-daily-diff"></span>
+          <span id="home-daily-streak"></span>
+        </div>
+        <button class="btn btn-light" id="home-daily-btn">Play</button>
+      </div>
+      <button class="kitchen-card" data-tab-link="kitchen">
+        <span class="k-emoji">🍳</span>
+        <span><b>Kitchen</b><small>Serve sushi orders off the conveyor belt</small></span>
+      </button>
+      <div class="home-summary" id="home-summary"></div>
+      </div>
+
+      <div class="home-actions">
+        <button class="btn btn-secondary hidden" id="btn-continue" data-action="continue">
+          <span>Continue</span>
+          <small id="continue-meta"></small>
+        </button>
+        <button class="btn btn-primary" data-action="new-game">New Game</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DAILY -->
+  <section class="screen hidden" id="screen-daily" data-tab="daily">
+    <header class="topbar">
+      <div class="spacer"></div>
+      <h1>Daily Challenges</h1>
+      <div class="spacer"></div>
+    </header>
+    <div class="daily-body">
+      <div class="month-nav">
+        <button class="icon-btn" data-action="month-prev" aria-label="Previous month">‹</button>
+        <div class="month-title">
+          <div id="month-label"></div>
+          <small id="month-progress"></small>
+        </div>
+        <button class="icon-btn" data-action="month-next" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-head"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="cal-footer">
+        <div id="cal-selected-info"></div>
+        <button class="btn btn-primary" id="cal-play" data-action="play-selected-day">Play</button>
+      </div>
+      <div class="trophy-row" id="trophy-row"></div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="screen hidden" id="screen-stats" data-tab="stats">
+    <header class="topbar">
+      <div class="spacer"></div>
+      <h1>Statistics</h1>
+      <div class="spacer"></div>
+    </header>
+    <div class="chips" id="stats-chips"></div>
+    <div class="stats-body" id="stats-body"></div>
+  </section>
+
+  <!-- KITCHEN -->
+  <section class="screen hidden" id="screen-kitchen" data-tab="kitchen">
+    <div id="kitchen-menu" class="kitchen-menu">
+      <header class="topbar"><div class="spacer"></div><h1>Kitchen</h1><div class="spacer"></div></header>
+      <div class="km-body">
+        <div class="km-hero">🍣🍙🍤</div>
+        <h2 id="km-level"></h2>
+        <p class="km-info" id="km-info"></p>
+        <button class="btn btn-primary" id="km-play">Play</button>
+        <small class="km-cleared" id="km-cleared"></small>
+        <div class="km-how">
+          <div><span>👆</span>Tap a lane to send its top dish onto the belt.</div>
+          <div><span>🧑</span>Customers grab the dish they ordered as it rolls past.</div>
+          <div><span>⚠️</span>Don't jam the belt with food nobody wants.</div>
+        </div>
+      </div>
+    </div>
+    <div id="kitchen-play" class="kitchen-play hidden">
+      <header class="topbar">
+        <button class="icon-btn" id="kp-back" aria-label="Back">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h1 id="kp-level"></h1>
+        <div class="kp-served"><span>✅</span><b id="kp-served"></b></div>
+      </header>
+      <div class="restaurant" id="restaurant">
+        <div class="belt" id="belt"></div>
+        <div class="chef">👨‍🍳</div>
+      </div>
+      <div class="capacity"><div class="cap-fill" id="cap-fill"></div><span id="cap-text"></span></div>
+      <div class="lanes" id="lanes"></div>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen hidden" id="screen-game">
+    <header class="topbar">
+      <button class="icon-btn" data-action="leave-game" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h1 id="game-title"></h1>
+      <button class="icon-btn" data-action="open-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.4a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.4a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5Z"/></svg>
+      </button>
+    </header>
+    <div class="game-info">
+      <div class="info-item"><small>Difficulty</small><span id="info-diff"></span></div>
+      <div class="info-item"><small>Mistakes</small><span id="info-mistakes"></span></div>
+      <div class="info-item"><small>Score</small><span id="info-score"></span></div>
+      <div class="info-item timer" data-action="toggle-pause"><small>Time</small><span><span id="info-time"></span> <i id="pause-icon" class="pause-icon"></i></span></div>
+    </div>
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <div class="pause-overlay hidden" id="pause-overlay" data-action="toggle-pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <span>Paused</span>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="tool" data-action="undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Undo</span></button>
+      <button class="tool" data-action="erase"><svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21M7 21h14M5.5 13.5l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Erase</span></button>
+      <button class="tool" data-action="notes" id="tool-notes"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Notes</span><b class="pill" id="notes-pill">OFF</b></button>
+      <button class="tool" data-action="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hint</span></button>
+    </div>
+    <div class="numpad" id="numpad"></div>
+  </section>
+
+  <!-- TAB BAR -->
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span></button>
+    <button data-tab="daily"><svg viewBox="0 0 24 24"><path d="M7 2v3M17 2v3M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Daily</span></button>
+    <button data-tab="kitchen"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0ZM2 11h20M9 7c0-1.5 1-2 1-3.5M13 7c0-1.5 1-2 1-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Kitchen</span></button>
+    <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Stats</span></button>
+  </nav>
+
+  <!-- SHEETS / MODALS -->
+  <div class="backdrop hidden" id="backdrop"></div>
+
+  <div class="sheet hidden" id="sheet-new">
+    <div class="sheet-handle"></div>
+    <h2>New Game</h2>
+    <div class="diff-list" id="diff-list"></div>
+    <button class="btn btn-ghost" data-action="close-sheet">Cancel</button>
+  </div>
+
+  <div class="sheet hidden" id="sheet-settings">
+    <div class="sheet-handle"></div>
+    <h2>Settings</h2>
+    <div class="settings-list" id="settings-list"></div>
+    <div class="settings-foot">
+      <button class="btn btn-ghost" data-action="export-data">Back up data</button>
+      <button class="btn btn-ghost" data-action="import-data">Restore</button>
+    </div>
+    <p class="version">No ads. No tracking. Saved to your home server. · <span id="app-version"></span></p>
+    <button class="btn btn-primary" data-action="close-sheet">Done</button>
+  </div>
+
+  <div class="sheet hidden" id="sheet-profiles">
+    <div class="sheet-handle"></div>
+    <h2>Players</h2>
+    <p class="sheet-sub">Progress is saved on your home server under each player's name, so it follows them to any phone.</p>
+    <div class="profile-list" id="profile-list"></div>
+    <p class="profile-sync" id="profile-sync"></p>
+    <div class="profile-actions">
+      <button class="btn btn-ghost" data-action="profile-rename">Rename</button>
+      <button class="btn btn-ghost" data-action="profile-pin">Change PIN</button>
+      <button class="btn btn-ghost danger" data-action="profile-signout">Sign out</button>
+    </div>
+    <button class="btn btn-secondary" data-action="profile-add">Add another player</button>
+    <button class="btn btn-ghost" data-action="close-sheet">Done</button>
+  </div>
+
+  <div class="modal hidden" id="modal-welcome">
+    <div class="win-burst">👋</div>
+    <h2>Who's playing?</h2>
+    <div class="seg wseg"><button data-wmode="signin" class="on">I have a player</button><button data-wmode="new">New player</button></div>
+    <input class="text-in" id="welcome-name" maxlength="16" placeholder="Name" autocomplete="username" autocapitalize="words">
+    <input class="text-in pin-in" id="welcome-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4-digit PIN" autocomplete="current-password">
+    <div class="avatars hidden" id="welcome-avatars"></div>
+    <p class="form-error" id="welcome-error"></p>
+    <button class="btn btn-primary" id="welcome-go" data-action="welcome-go">Sign in</button>
+    <button class="btn btn-ghost hidden" id="welcome-cancel" data-action="welcome-cancel">Cancel</button>
+  </div>
+
+  <div class="modal hidden" id="modal-kitchen">
+    <div class="win-burst" id="mk-emoji"></div>
+    <h2 id="mk-title"></h2>
+    <p class="modal-sub" id="mk-sub"></p>
+    <button class="btn btn-primary" id="mk-primary"></button>
+    <button class="btn btn-ghost" id="mk-secondary"></button>
+  </div>
+
+  <div class="modal hidden" id="modal-win">
+    <div class="win-burst" id="win-burst"></div>
+    <h2>Well done!</h2>
+    <p class="modal-sub" id="win-sub"></p>
+    <div class="win-stats" id="win-stats"></div>
+    <button class="btn btn-primary" data-action="win-new">New Game</button>
+    <button class="btn btn-ghost" data-action="win-home">Home</button>
+  </div>
+
+  <div class="modal hidden" id="modal-lose">
+    <h2>Game over</h2>
+    <p class="modal-sub">You made 3 mistakes.</p>
+    <button class="btn btn-primary" data-action="second-chance">Second chance</button>
+    <button class="btn btn-secondary" data-action="restart-same">Restart this puzzle</button>
+    <button class="btn btn-ghost" data-action="lose-new">New Game</button>
+  </div>
+
+  <div class="modal hidden" id="modal-confirm">
+    <h2 id="confirm-title"></h2>
+    <p class="modal-sub" id="confirm-sub"></p>
+    <button class="btn btn-primary" id="confirm-yes"></button>
+    <button class="btn btn-ghost" id="confirm-no">Cancel</button>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <div class="loading hidden" id="loading"><div class="spinner"></div></div>
+  <label class="haptic-hack" aria-hidden="true"><input type="checkbox" switch id="haptic-switch"></label>
+  <input type="file" id="import-file" accept="application/json" class="hidden">
+</div>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>
