@@ -44,8 +44,8 @@
         <button class="btn btn-light" id="home-daily-btn">Play</button>
       </div>
       <button class="kitchen-card" data-tab-link="kitchen">
-        <span class="k-emoji">🍳</span>
-        <span><b>Kitchen</b><small>Serve sushi orders off the conveyor belt</small></span>
+        <img class="k-emoji" src="assets/kitchen/chef.webp" alt="">
+        <span><b>Kitchen</b><small>Serve hungry critters off the conveyor belt</small></span>
       </button>
       <div class="home-summary" id="home-summary"></div>
       </div>
@@ -102,16 +102,18 @@
     <div id="kitchen-menu" class="kitchen-menu">
       <header class="topbar"><div class="spacer"></div><h1>Kitchen</h1><div class="spacer"></div></header>
       <div class="km-body">
-        <div class="km-hero">🍣🍙🍤</div>
+        <img class="km-chef" src="assets/kitchen/chef.webp" alt="">
         <h2 id="km-level"></h2>
         <p class="km-info" id="km-info"></p>
+        <div class="km-dishes" id="km-dishes"></div>
         <button class="btn btn-primary" id="km-play">Play</button>
         <small class="km-cleared" id="km-cleared"></small>
         <div class="km-how">
           <div><span>👆</span>Tap a lane to send its top dish onto the belt.</div>
-          <div><span>🧑</span>Customers grab the dish they ordered as it rolls past.</div>
-          <div><span>⚠️</span>Don't jam the belt with food nobody wants.</div>
+          <div><span>🐷</span>Customers grab the dish they ordered as it rolls past.</div>
+          <div><span>⚠️</span>Keep an eye on the bar: overfill the belt and the level is lost.</div>
         </div>
+        <p class="km-credit">Art from the game Glitch by Tiny Speck, released into the public domain.</p>
       </div>
     </div>
     <div id="kitchen-play" class="kitchen-play hidden">
@@ -120,11 +122,11 @@
           <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <h1 id="kp-level"></h1>
-        <div class="kp-served"><span>✅</span><b id="kp-served"></b></div>
+        <div class="kp-served"><span class="kp-heart">♥</span><b id="kp-served"></b></div>
       </header>
       <div class="restaurant" id="restaurant">
         <div class="belt" id="belt"></div>
-        <div class="chef">👨‍🍳</div>
+        <img class="chef" id="chef" src="assets/kitchen/chef.webp" alt="">
       </div>
       <div class="capacity"><div class="cap-fill" id="cap-fill"></div><span id="cap-text"></span></div>
       <div class="lanes" id="lanes"></div>

@@ -1,17 +1,19 @@
-// Kitchen: conveyor-belt order game.
+// Kitchen: conveyor-belt diner game.
 // Tap a lane: its top dish slides onto the looping belt (one dish per tap).
-// Customers around the belt grab the food they ordered as it passes.
-// Serve every customer to clear the level. Jam the belt and the level is lost.
+// Customers around the belt grab the dish they ordered as it passes.
+// Serve every customer to clear the level. Overfill the belt, or jam it with
+// food nobody wants, and the level is lost.
+// Art: Glitch (Tiny Speck), released CC0 / public domain. See assets/kitchen/CREDITS.md.
+import { DISHES, CUSTOMERS, levelParams, buildLevel } from './kitchen-core.js';
 
-const FOODS = ['🍣', '🍙', '🍤', '🍥', '🥟', '🍡', '🍘', '🍱'];
-const FACES = ['👩', '👨', '👵', '👴', '👧', '🧑', '👩‍🦰', '🧔', '👱‍♀️', '👨‍🦱', '👩‍🦱', '🧓', '🧕', '👦'];
-const VISIBLE = 8;          // items shown per lane
-let ITEM = 30;              // belt item size (px), scaled to slot spacing
+const VISIBLE = 7;          // dishes shown per lane
+let ITEM = 40;              // belt item size (px), scaled to slot spacing
+const PLATES = ['#e8604c', '#3f8fd8', '#f0b429', '#4fb06d', '#a46ad8'];
+const img = (name) => `assets/kitchen/${name}.webp`;
+const dishImg = (d) => `<img class="dish" src="${img(d)}" alt="" draggable="false">`;
 
 const $ = (id) => document.getElementById(id);
-const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 let deps = null;
 let data = null;
@@ -24,62 +26,22 @@ function loadData() {
 }
 const saveData = () => { localStorage.setItem(deps.keyFor('kitchen'), JSON.stringify(data)); deps.markDirty(); };
 
-// ---------- level design ----------
-export function levelParams(L) {
-  const maxOrder = Math.min(8, 4 + Math.floor(L / 2));
-  return {
-    types: Math.min(FOODS.length, 3 + Math.ceil(L / 2)),
-    customers: Math.min(52, 8 + 4 * L),
-    minOrder: Math.min(maxOrder, 3 + Math.floor(L / 4)),
-    maxOrder,
-    chunkMin: L <= 2 ? 3 : L <= 6 ? 2 : 1,
-    chunkMax: L <= 2 ? 6 : 4,
-    capacity: L <= 4 ? 50 : L <= 10 ? 45 : 40,
-    loopSecs: Math.max(9, 15 - L * 0.4),
-    noise: Math.min(6, 2 + Math.floor(L / 2)),
-  };
+// Warm the image cache so the first level doesn't pop in.
+function preload() {
+  for (const n of [...DISHES, ...CUSTOMERS, 'chef']) { const i = new Image(); i.src = img(n); }
 }
-
-export function buildLevel(L) {
-  const p = levelParams(L);
-  const kinds = shuffle(FOODS.slice()).slice(0, p.types);
-  const orders = [];
-  for (let i = 0; i < p.customers; i++) orders.push({ type: pick(kinds), count: rand(p.minOrder, p.maxOrder) });
-  // Split each order's food into chunks, ordered roughly by when it is needed (with noise),
-  // then deal them into lanes so food for early customers sits near the top.
-  const chunks = [];
-  orders.forEach((o, idx) => {
-    let n = o.count;
-    while (n > 0) {
-      const c = Math.min(n, rand(p.chunkMin, p.chunkMax));
-      chunks.push({ type: o.type, c, t: idx + (Math.random() * 2 - 1) * p.noise });
-      n -= c;
-    }
-  });
-  chunks.sort((a, b) => a.t - b.t);
-  const lanes = [[], [], [], [], []];
-  for (const ch of chunks) {
-    const order = lanes.map((l, i) => [l.length + Math.random() * 4, i]).sort((a, b) => a[0] - b[0]);
-    const lane = lanes[order[rand(0, 1)][1]];
-    for (let k = 0; k < ch.c; k++) lane.push(ch.type);
-  }
-  return { p, orders, lanes };
-}
-
 
 // ---------- geometry ----------
 function computeGeometry() {
   const R = $('restaurant').getBoundingClientRect();
   const w = R.width, h = R.height;
-  const seatH = 62;
-  const track = 40;
+  const seatH = Math.round(Math.min(78, h * 0.21));
+  const track = Math.round(Math.min(52, Math.max(40, w * 0.12)));
   const belt = { left: 6, top: seatH, right: w - 6, bottom: h - seatH };
-  const el = $('belt');
-  Object.assign(el.style, { left: `${belt.left}px`, top: `${belt.top}px`, width: `${belt.right - belt.left}px`, height: `${belt.bottom - belt.top}px`, borderWidth: `${track}px` });
   const x0 = belt.left + track / 2, x1 = belt.right - track / 2, y0 = belt.top + track / 2, y1 = belt.bottom - track / 2;
-  const r = Math.min(46, (y1 - y0) / 2 - 1, (x1 - x0) / 2 - 1);
+  const r = Math.min(52, (y1 - y0) / 2 - 1, (x1 - x0) / 2 - 1);
   const top = x1 - x0 - 2 * r, side = y1 - y0 - 2 * r, arc = (Math.PI * r) / 2;
-  // clockwise from the start of the top straight
+  // clockwise from the start of the top straight (same start + direction as an SVG <rect>)
   const segs = [
     { len: top, f: (t) => [x0 + r + t, y0] },
     { len: arc, f: (t) => { const a = -Math.PI / 2 + t / r; return [x1 - r + r * Math.cos(a), y0 + r + r * Math.sin(a)]; } },
@@ -108,13 +70,35 @@ function computeGeometry() {
   ];
   const entryS = sBottomAt(w / 2);
   const [ex, ey] = pointAt(entryS);
-  return { w, h, P, pointAt, seats, entryS, entry: { x: ex, y: ey }, seatH };
+  return { w, h, P, pointAt, seats, entryS, entry: { x: ex, y: ey }, seatH, track, rect: { x0, y0, x1, y1, r }, belt };
+}
+
+// Conveyor drawn as SVG: a thick track along the same rounded rectangle the dishes follow,
+// with plate dividers (dashes) that move in step with the dishes.
+function drawBelt() {
+  const g = S.geo;
+  const { x0, y0, x1, y1, r } = g.rect;
+  const spacing = g.P / S.p.capacity;
+  const b = g.belt;
+  $('belt').innerHTML = `
+    <svg width="${g.w}" height="${g.h}" viewBox="0 0 ${g.w} ${g.h}">
+      <rect class="counter" x="${b.left + g.track}" y="${b.top + g.track}" width="${b.right - b.left - 2 * g.track}" height="${b.bottom - b.top - 2 * g.track}" rx="${Math.max(4, r - g.track / 2)}"/>
+      <rect class="rail" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${r}" stroke-width="${g.track + 8}"/>
+      <rect class="track" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${r}" stroke-width="${g.track}"/>
+      <rect id="belt-dash" class="dash" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${r}" stroke-width="${g.track - 6}"
+        stroke-dasharray="2 ${spacing - 2}"/>
+    </svg>`;
+  S.dash = $('belt-dash');
+  const chef = $('chef');
+  const innerH = b.bottom - b.top - 2 * g.track;
+  chef.style.height = `${Math.max(50, innerH * 0.95)}px`;
 }
 
 // ---------- UI ----------
 export function init(d) {
   deps = d;
   data = loadData();
+  preload();
   $('km-play').addEventListener('click', () => start(data.level));
   $('kp-back').addEventListener('click', async () => {
     if (!S || S.over) { showMenu(); return; }
@@ -129,7 +113,7 @@ export function init(d) {
     tapLane(Number(lane.dataset.lane));
   });
   document.addEventListener('visibilitychange', () => { if (S) S.last = performance.now(); });
-  window.addEventListener('resize', () => { if (S && !S.over) { S.geo = computeGeometry(); sizeItems(); placeSeats(); } });
+  window.addEventListener('resize', () => { if (S && !S.over) { S.geo = computeGeometry(); sizeItems(); drawBelt(); placeSeats(); } });
 }
 
 export function showMenu() {
@@ -141,6 +125,7 @@ export function showMenu() {
   $('km-level').textContent = `Level ${data.level}`;
   $('km-info').textContent = `${p.customers} customers · ${p.types} dishes · belt holds ${p.capacity}`;
   $('km-cleared').textContent = data.cleared ? `${data.cleared} level${data.cleared > 1 ? 's' : ''} cleared` : '';
+  $('km-dishes').innerHTML = DISHES.map((d, i) => `<img src="${img(d)}" alt="" class="${i < p.types ? '' : 'locked'}">`).join('');
 }
 
 function stop() {
@@ -150,7 +135,6 @@ function stop() {
   S = null;
   const r = $('restaurant');
   if (r) r.querySelectorAll('.kitem, .seat, .kfly').forEach((e) => e.remove());
-  document.querySelectorAll('.kfly').forEach((e) => e.remove());
 }
 
 function start(L) {
@@ -164,9 +148,11 @@ function start(L) {
     L, p, orders, lanes, nextOrder: 0, served: 0, goal: orders.length,
     slots: new Array(p.capacity).fill(null), offset: 0, queue: [], flying: 0,
     seats: [], over: false, paused: false, last: performance.now(), pending: 0,
+    faces: [],
   };
   S.geo = computeGeometry();
   sizeItems();
+  drawBelt();
   for (let i = 0; i < 4; i++) {
     const seat = { ...S.geo.seats[i], el: document.createElement('div'), order: null, left: 0, state: 'empty' };
     seat.el.className = `seat ${seat.pos}`;
@@ -183,8 +169,9 @@ function start(L) {
 }
 
 function sizeItems() {
-  ITEM = Math.max(18, Math.min(30, Math.floor((S.geo.P / S.p.capacity) * 1.12)));
+  ITEM = Math.max(22, Math.min(46, Math.floor((S.geo.P / S.p.capacity) * 0.8)));
   $('restaurant').style.setProperty('--kitem', `${ITEM}px`);
+  $('restaurant').style.setProperty('--seath', `${S.geo.seatH}px`);
 }
 
 function placeSeats() {
@@ -196,15 +183,23 @@ function placeSeats() {
   });
 }
 
+// A different critter each time, never two of the same at the table.
+function nextFace() {
+  const seated = new Set(S.seats.map((s) => s.face));
+  const pool = CUSTOMERS.filter((c) => !seated.has(c));
+  return pick(pool.length ? pool : CUSTOMERS);
+}
+
 function seatNext(seat) {
   if (!S) return;
   S.pending = Math.max(0, S.pending - 1);
-  if (S.nextOrder >= S.orders.length) { seat.state = 'empty'; seat.el.innerHTML = ''; return; }
+  if (S.nextOrder >= S.orders.length) { seat.state = 'empty'; seat.face = null; seat.el.innerHTML = ''; return; }
   const o = S.orders[S.nextOrder++];
   seat.order = o.type;
   seat.left = o.count;
   seat.state = 'active';
-  seat.el.innerHTML = `<div class="face">${pick(FACES)}</div><div class="bubble"><span class="bf">${o.type}</span><b>${o.count}</b></div>`;
+  seat.face = nextFace();
+  seat.el.innerHTML = `<img class="face" src="${img(seat.face)}" alt="" draggable="false"><div class="bubble">${dishImg(o.type)}<b>${o.count}</b></div>`;
   seat.el.classList.remove('leaving');
   seat.el.classList.add('arrive');
   setTimeout(() => seat.el.classList.remove('arrive'), 400);
@@ -213,7 +208,7 @@ function seatNext(seat) {
 function renderLanes() {
   const box = $('lanes');
   box.innerHTML = S.lanes.map((lane, i) => {
-    const items = lane.slice(0, VISIBLE).map((t, k) => `<span class="li${k === 0 ? ' run' : ''}">${t}</span>`).join('');
+    const items = lane.slice(0, VISIBLE).map((t, k) => `<span class="li${k === 0 ? ' top' : ''}">${dishImg(t)}</span>`).join('');
     return `<button class="lane" data-lane="${i}">${items}<small>${lane.length > VISIBLE ? `+${lane.length - VISIBLE}` : ''}</small></button>`;
   }).join('');
 }
@@ -222,60 +217,52 @@ const used = () => S.slots.reduce((n, s) => n + (s ? 1 : 0), 0) + S.queue.length
 
 function renderHud() {
   const u = used();
+  const cap = S.p.capacity;
   $('kp-served').textContent = `${S.served}/${S.goal}`;
-  $('cap-text').textContent = `${u}/${S.p.capacity}`;
-  const f = u / S.p.capacity;
+  $('cap-text').textContent = u >= cap ? `FULL ${u}/${cap}` : `${u}/${cap}`;
+  const f = u / cap;
   $('cap-fill').style.width = `${f * 100}%`;
-  $('cap-fill').classList.toggle('warn', f >= 0.7);
-  $('cap-fill').classList.toggle('danger', f >= 0.9);
+  $('cap-fill').classList.toggle('warn', f >= 0.6);
+  $('cap-fill').classList.toggle('danger', f >= 0.85);
+  $('kitchen-play').classList.toggle('belt-full', u >= cap);
 }
 
 function tapLane(i) {
   if (!S || S.over || S.paused) return;
   const lane = S.lanes[i];
   if (!lane.length) return;
-  const run = 1; // one dish per tap
-  if (used() + run > S.p.capacity) {
-    const el = $('lanes').children[i];
-    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-    deps.toast('Not enough room on the belt');
-    deps.haptic();
-    return;
-  }
+  if (used() >= S.p.capacity) { overflow(i); return; }
   const laneEl = $('lanes').children[i];
-  const spans = [...laneEl.querySelectorAll('.li')].slice(0, run);
+  const src = (laneEl.querySelector('.li') || laneEl).getBoundingClientRect();
   const R = $('restaurant').getBoundingClientRect();
-  const types = lane.splice(0, run);
-  S.flying += run;
-  types.forEach((type, k) => {
-    const src = (spans[k] || laneEl).getBoundingClientRect();
-    const fly = document.createElement('span');
-    fly.className = 'kfly';
-    fly.textContent = type;
-    fly.style.left = `${src.left - R.left + src.width / 2 - ITEM / 2}px`;
-    fly.style.top = `${src.top - R.top + src.height / 2 - ITEM / 2}px`;
-    $('restaurant').appendChild(fly);
-    const dx = S.geo.entry.x - ITEM / 2 - parseFloat(fly.style.left);
-    const dy = S.geo.entry.y - ITEM / 2 - parseFloat(fly.style.top);
-    setTimeout(() => {
-      fly.style.transition = 'transform .32s cubic-bezier(.3,.7,.4,1)';
-      fly.style.transform = `translate(${dx}px, ${dy}px) scale(.9)`;
-    }, 16 + k * 70);
-    setTimeout(() => {
-      fly.remove();
-      if (!S) return;
-      S.flying--;
-      S.queue.push(type);
-    }, 16 + k * 70 + 340);
+  const type = lane.shift();
+  S.flying++;
+  const fly = document.createElement('div');
+  fly.className = 'kfly';
+  fly.innerHTML = dishImg(type);
+  const sx = src.left - R.left + src.width / 2 - ITEM / 2;
+  const sy = src.top - R.top + src.height / 2 - ITEM / 2;
+  fly.style.transform = `translate(${sx}px, ${sy}px)`;
+  $('restaurant').appendChild(fly);
+  requestAnimationFrame(() => {
+    fly.style.transition = 'transform .3s cubic-bezier(.3,.7,.4,1)';
+    fly.style.transform = `translate(${S ? S.geo.entry.x - ITEM / 2 : sx}px, ${S ? S.geo.entry.y - ITEM / 2 : sy}px)`;
   });
+  setTimeout(() => {
+    fly.remove();
+    if (!S) return;
+    S.flying--;
+    S.queue.push(type);
+  }, 320);
   renderLanes();
   renderHud();
 }
 
-function makeItem(type) {
-  const el = document.createElement('span');
+function makeItem(type, k) {
+  const el = document.createElement('div');
   el.className = 'kitem';
-  el.textContent = type;
+  el.style.setProperty('--plate', PLATES[k % PLATES.length]);
+  el.innerHTML = dishImg(type);
   $('restaurant').appendChild(el);
   return { type, el };
 }
@@ -287,14 +274,14 @@ function take(seat, item) {
   seat.el.classList.remove('munch'); void seat.el.offsetWidth; seat.el.classList.add('munch');
   const el = item.el;
   el.style.transition = 'transform .22s ease, opacity .22s ease';
-  el.style.transform = `translate(${seat.x - ITEM / 2}px, ${seat.y + (seat.pos === 'top' ? 14 : 26)}px) scale(.5)`;
+  el.style.transform = `translate(${seat.x - ITEM / 2}px, ${seat.y + S.geo.seatH / 2 - ITEM / 2}px) scale(.4)`;
   el.style.opacity = '0';
   setTimeout(() => el.remove(), 240);
   if (seat.left <= 0) {
     seat.state = 'leaving';
     S.served++;
     S.pending++;
-    seat.el.querySelector('.bubble').innerHTML = '<span class="bf">😋</span>';
+    seat.el.querySelector('.bubble').innerHTML = '<span class="happy">♥</span>';
     setTimeout(() => { if (S) seat.el.classList.add('leaving'); }, 450);
     setTimeout(() => seatNext(seat), 900);
     if (S.served >= S.goal) setTimeout(win, 700);
@@ -313,6 +300,7 @@ function tick(t) {
   const spacing = g.P / S.p.capacity;
   const prev = S.offset;
   S.offset = (S.offset + step) % g.P;
+  if (S.dash) S.dash.style.strokeDashoffset = `${-(S.offset + spacing / 2)}`;
   const crossed = (s0, target) => {
     const tt = target < s0 ? target + g.P : target;
     return tt > s0 && tt <= s0 + step;
@@ -320,7 +308,7 @@ function tick(t) {
   for (let k = 0; k < S.slots.length; k++) {
     const s0 = (k * spacing + prev) % g.P;
     if (!S.slots[k] && S.queue.length && crossed(s0, g.entryS)) {
-      S.slots[k] = makeItem(S.queue.shift());
+      S.slots[k] = makeItem(S.queue.shift(), k);
     }
     const item = S.slots[k];
     if (!item) continue;
@@ -345,13 +333,18 @@ function checkJam() {
   const wanted = new Set(S.seats.filter((s) => s.state === 'active' && s.left > 0).map((s) => s.order));
   if (!wanted.size) return;
   if (S.slots.some((s) => s && wanted.has(s.type)) || S.queue.some((t) => wanted.has(t))) return;
-  const u = used();
-  if (u < S.p.capacity && S.lanes.some((l) => l.length)) return;
-  lose();
+  if (used() < S.p.capacity && S.lanes.some((l) => l.length)) return;
+  lose('Belt jammed!', 'The belt is full of food nobody at the counter wants.');
 }
 
-function modal(emoji, title, sub, primary, onPrimary, secondary, onSecondary) {
-  $('mk-emoji').textContent = emoji;
+function overflow(i) {
+  const el = $('lanes').children[i];
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+  lose('Belt overflowed!', `The belt only holds ${S.p.capacity} dishes. Watch the bar and wait for customers to clear space.`);
+}
+
+function modal(icon, title, sub, primary, onPrimary, secondary, onSecondary) {
+  $('mk-emoji').innerHTML = icon;
   $('mk-title').textContent = title;
   $('mk-sub').textContent = sub;
   $('mk-primary').textContent = primary;
@@ -368,14 +361,19 @@ function win() {
   if (data.level <= L) data.level = L + 1;
   data.cleared = Math.max(data.cleared || 0, L);
   saveData();
-  modal('🎉', `Level ${L} cleared!`, `All ${S.goal} customers served.`, `Play level ${L + 1}`, () => start(L + 1), 'Kitchen menu', showMenu);
+  const nextP = levelParams(L + 1);
+  const newDish = nextP.types > S.p.types ? DISHES[nextP.types - 1] : null;
+  const sub = `All ${S.goal} customers served.${newDish ? ' New dish on the menu next level:' : ''}`;
+  modal(`<img class="mk-img" src="${img(pick(CUSTOMERS))}" alt="">`, `Level ${L} cleared!`, sub, `Play level ${L + 1}`, () => start(L + 1), 'Kitchen menu', showMenu);
+  if (newDish) $('mk-sub').insertAdjacentHTML('beforeend', ` <img class="mk-dish" src="${img(newDish)}" alt="">`);
 }
 
-function lose() {
+function lose(title, sub) {
+  if (!S || S.over) return;
   S.over = true;
   deps.haptic();
   const L = S.L;
-  modal('😵', 'Belt jammed!', 'Nobody wants what is on the belt, and there is no room for more.', 'Try again', () => start(L), 'Kitchen menu', showMenu);
+  modal(`<img class="mk-img sad" src="${img('chef')}" alt="">`, title, sub, 'Try again', () => start(L), 'Kitchen menu', showMenu);
 }
 
 // test hook
