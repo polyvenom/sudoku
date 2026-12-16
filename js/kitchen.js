@@ -4,9 +4,9 @@
 // Serve every customer to clear the level. Overfill the belt, or jam it with
 // food nobody wants, and the level is lost.
 // Art: Glitch (Tiny Speck), released CC0 / public domain. See assets/kitchen/CREDITS.md.
-import { DISHES, CUSTOMERS, levelParams, buildLevel } from './kitchen-core.js';
+import { DISHES, CUSTOMERS, CUSTOMER_SCALE, levelParams, buildLevel } from './kitchen-core.js';
 
-const VISIBLE = 7;          // dishes shown per lane
+const VISIBLE = 5;          // dishes shown per lane (fading toward the back)
 let ITEM = 40;              // belt item size (px), scaled to slot spacing
 const PLATES = ['#e8604c', '#3f8fd8', '#f0b429', '#4fb06d', '#a46ad8'];
 const img = (name) => `assets/kitchen/${name}.webp`;
@@ -28,7 +28,7 @@ const saveData = () => { localStorage.setItem(deps.keyFor('kitchen'), JSON.strin
 
 // Warm the image cache so the first level doesn't pop in.
 function preload() {
-  for (const n of [...DISHES, ...CUSTOMERS, 'chef']) { const i = new Image(); i.src = img(n); }
+  for (const n of [...DISHES, ...CUSTOMERS, 'chef', 'sign-open', 'plant', 'stool']) { const i = new Image(); i.src = img(n); }
 }
 
 // ---------- geometry ----------
@@ -80,13 +80,23 @@ function drawBelt() {
   const { x0, y0, x1, y1, r } = g.rect;
   const spacing = g.P / S.p.capacity;
   const b = g.belt;
+  const loop = `x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${r}"`;
+  const ix = b.left + g.track + 2, iy = b.top + g.track + 2, iw = b.right - b.left - 2 * g.track - 4, ih = b.bottom - b.top - 2 * g.track - 4;
   $('belt').innerHTML = `
     <svg width="${g.w}" height="${g.h}" viewBox="0 0 ${g.w} ${g.h}">
-      <rect class="counter" x="${b.left + g.track}" y="${b.top + g.track}" width="${b.right - b.left - 2 * g.track}" height="${b.bottom - b.top - 2 * g.track}" rx="${Math.max(4, r - g.track / 2)}"/>
-      <rect class="rail" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${r}" stroke-width="${g.track + 8}"/>
-      <rect class="track" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${r}" stroke-width="${g.track}"/>
-      <rect id="belt-dash" class="dash" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${r}" stroke-width="${g.track - 6}"
-        stroke-dasharray="2 ${spacing - 2}"/>
+      <defs>
+        <linearGradient id="kg-rail" x1="0" y1="${b.top}" x2="0" y2="${b.bottom}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b9c0c8"/><stop offset="1" stop-color="#7d858f"/></linearGradient>
+        <linearGradient id="kg-track" x1="0" y1="${b.top}" x2="0" y2="${b.bottom}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f7f8fa"/><stop offset=".5" stop-color="#e6e9ed"/><stop offset="1" stop-color="#d3d8de"/></linearGradient>
+        <linearGradient id="kg-wood" x1="0" y1="${iy}" x2="0" y2="${iy + ih}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d79a5f"/><stop offset="1" stop-color="#b47643"/></linearGradient>
+        <filter id="kf-shadow" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="5"/></filter>
+      </defs>
+      <rect ${loop} class="belt-shadow" stroke-width="${g.track + 10}" transform="translate(0 6)" filter="url(#kf-shadow)"/>
+      <rect class="counter" x="${ix}" y="${iy}" width="${iw}" height="${ih}" rx="${Math.max(6, r - g.track / 2)}" fill="url(#kg-wood)"/>
+      <rect class="counter-hi" x="${ix + 6}" y="${iy + 5}" width="${Math.max(0, iw - 12)}" height="${Math.max(0, ih * 0.35)}" rx="${Math.max(4, r - g.track / 2 - 4)}"/>
+      <rect ${loop} fill="none" stroke="url(#kg-rail)" stroke-width="${g.track + 10}"/>
+      <rect ${loop} fill="none" stroke="url(#kg-track)" stroke-width="${g.track}"/>
+      <rect id="belt-dash" class="dash" ${loop} stroke-width="${g.track - 4}" stroke-dasharray="1.5 ${spacing - 1.5}"/>
+      <rect ${loop} class="lip" stroke-width="${g.track}" />
     </svg>`;
   S.dash = $('belt-dash');
   const chef = $('chef');
@@ -125,7 +135,7 @@ export function showMenu() {
   $('km-level').textContent = `Level ${data.level}`;
   $('km-info').textContent = `${p.customers} customers · ${p.types} dishes · belt holds ${p.capacity}`;
   $('km-cleared').textContent = data.cleared ? `${data.cleared} level${data.cleared > 1 ? 's' : ''} cleared` : '';
-  $('km-dishes').innerHTML = DISHES.map((d, i) => `<img src="${img(d)}" alt="" class="${i < p.types ? '' : 'locked'}">`).join('');
+  $('km-dishes').innerHTML = DISHES.map((d, i) => `<span class="${i < p.types ? '' : 'locked'}"><img src="${img(d)}" alt=""></span>`).join('');
 }
 
 function stop() {
@@ -134,7 +144,7 @@ function stop() {
   if (S) { S.over = true; }
   S = null;
   const r = $('restaurant');
-  if (r) r.querySelectorAll('.kitem, .seat, .kfly').forEach((e) => e.remove());
+  if (r) r.querySelectorAll('.kitem, .seat, .kfly, .spark, .plus-one').forEach((e) => e.remove());
 }
 
 function start(L) {
@@ -199,7 +209,7 @@ function seatNext(seat) {
   seat.left = o.count;
   seat.state = 'active';
   seat.face = nextFace();
-  seat.el.innerHTML = `<img class="face" src="${img(seat.face)}" alt="" draggable="false"><div class="bubble">${dishImg(o.type)}<b>${o.count}</b></div>`;
+  seat.el.innerHTML = `<div class="critter">${seat.pos === 'bottom' ? `<img class="stool" src="${img('stool')}" alt="">` : ''}<img class="face" style="--s:${CUSTOMER_SCALE[seat.face] || 1}" src="${img(seat.face)}" alt="" draggable="false"></div><div class="order">${dishImg(o.type)}<b class="badge">${o.count}</b></div>`;
   seat.el.classList.remove('leaving');
   seat.el.classList.add('arrive');
   setTimeout(() => seat.el.classList.remove('arrive'), 400);
@@ -208,8 +218,9 @@ function seatNext(seat) {
 function renderLanes() {
   const box = $('lanes');
   box.innerHTML = S.lanes.map((lane, i) => {
-    const items = lane.slice(0, VISIBLE).map((t, k) => `<span class="li${k === 0 ? ' top' : ''}">${dishImg(t)}</span>`).join('');
-    return `<button class="lane" data-lane="${i}">${items}<small>${lane.length > VISIBLE ? `+${lane.length - VISIBLE}` : ''}</small></button>`;
+    const items = lane.slice(0, VISIBLE).map((t, k) => `<span class="li${k === 0 ? ' top' : ''}" style="--k:${k}">${dishImg(t)}</span>`).join('');
+    const more = lane.length > VISIBLE ? `<small class="more">+${lane.length - VISIBLE}</small>` : '';
+    return `<button class="lane${lane.length ? '' : ' empty'}" data-lane="${i}">${items}${more}</button>`;
   }).join('');
 }
 
@@ -225,6 +236,7 @@ function renderHud() {
   $('cap-fill').classList.toggle('warn', f >= 0.6);
   $('cap-fill').classList.toggle('danger', f >= 0.85);
   $('kitchen-play').classList.toggle('belt-full', u >= cap);
+  $('kitchen-play').classList.toggle('belt-danger', f >= 0.85);
 }
 
 function tapLane(i) {
@@ -233,6 +245,7 @@ function tapLane(i) {
   if (!lane.length) return;
   if (used() >= S.p.capacity) { overflow(i); return; }
   const laneEl = $('lanes').children[i];
+  laneEl.classList.remove('press'); void laneEl.offsetWidth; laneEl.classList.add('press');
   const src = (laneEl.querySelector('.li') || laneEl).getBoundingClientRect();
   const R = $('restaurant').getBoundingClientRect();
   const type = lane.shift();
@@ -262,15 +275,16 @@ function makeItem(type, k) {
   const el = document.createElement('div');
   el.className = 'kitem';
   el.style.setProperty('--plate', PLATES[k % PLATES.length]);
-  el.innerHTML = dishImg(type);
+  el.innerHTML = '';
+  el.innerHTML = `<div class="pop">${dishImg(type)}</div>`;
   $('restaurant').appendChild(el);
   return { type, el };
 }
 
 function take(seat, item) {
   seat.left--;
-  const b = seat.el.querySelector('.bubble b');
-  if (b) b.textContent = seat.left;
+  const b = seat.el.querySelector('.order .badge');
+  if (b) { b.textContent = seat.left; b.classList.remove('tick'); void b.offsetWidth; b.classList.add('tick'); }
   seat.el.classList.remove('munch'); void seat.el.offsetWidth; seat.el.classList.add('munch');
   const el = item.el;
   el.style.transition = 'transform .22s ease, opacity .22s ease';
@@ -281,10 +295,35 @@ function take(seat, item) {
     seat.state = 'leaving';
     S.served++;
     S.pending++;
-    seat.el.querySelector('.bubble').innerHTML = '<span class="happy">♥</span>';
-    setTimeout(() => { if (S) seat.el.classList.add('leaving'); }, 450);
+    seat.el.querySelector('.order').innerHTML = '<span class="happy">♥</span>';
+    seat.el.classList.add('cheer');
+    burst(seat.x, seat.y + S.geo.seatH / 2);
+    setTimeout(() => { if (S) seat.el.classList.add('leaving'); }, 550);
     setTimeout(() => seatNext(seat), 900);
     if (S.served >= S.goal) setTimeout(win, 700);
+  }
+}
+
+// Sparkles + "+1" when an order is complete.
+function burst(x, y) {
+  const host = $('restaurant');
+  const plus = document.createElement('div');
+  plus.className = 'plus-one';
+  plus.textContent = '+1';
+  plus.style.left = `${x}px`; plus.style.top = `${y}px`;
+  host.appendChild(plus);
+  setTimeout(() => plus.remove(), 900);
+  for (let k = 0; k < 8; k++) {
+    const s = document.createElement('div');
+    s.className = 'spark';
+    const a = (Math.PI * 2 * k) / 8 + Math.random() * 0.4;
+    const d = 26 + Math.random() * 18;
+    s.style.left = `${x}px`; s.style.top = `${y}px`;
+    s.style.setProperty('--dx', `${Math.cos(a) * d}px`);
+    s.style.setProperty('--dy', `${Math.sin(a) * d}px`);
+    s.style.background = PLATES[k % PLATES.length];
+    host.appendChild(s);
+    setTimeout(() => s.remove(), 650);
   }
 }
 

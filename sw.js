@@ -1,12 +1,12 @@
 // Offline cache. Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'v9'; // keep in step with APP_VERSION in js/config.js
+const VERSION = 'v10'; // keep in step with APP_VERSION in js/config.js
 // Live and dev share one origin, so cache names carry the scope and each only clears its own.
 const SCOPE = self.registration.scope;
 const CACHE = `sudoku-${VERSION}-${SCOPE}`;
 const FILES = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/profiles.js', 'js/kitchen.js', 'js/boot.js', 'js/config.js', 'js/merge.js', 'js/kitchen-core.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  'assets/kitchen/apple.webp', 'assets/kitchen/broccoli.webp', 'assets/kitchen/burger.webp', 'assets/kitchen/caterpillar.webp', 'assets/kitchen/chef.webp', 'assets/kitchen/cherry.webp', 'assets/kitchen/chick.webp', 'assets/kitchen/crab.webp', 'assets/kitchen/croc.webp', 'assets/kitchen/egg.webp', 'assets/kitchen/explorer.webp', 'assets/kitchen/frog.webp', 'assets/kitchen/kitty.webp', 'assets/kitchen/mangosteen.webp', 'assets/kitchen/nachos.webp', 'assets/kitchen/pie.webp', 'assets/kitchen/piglet.webp', 'assets/kitchen/popcorn.webp', 'assets/kitchen/sloth.webp', 'assets/kitchen/snocone.webp', 'assets/kitchen/squid.webp', 'assets/kitchen/taco.webp', 'assets/kitchen/waffle.webp', 'assets/kitchen/yogafrog.webp',
+  'assets/kitchen/apple.webp', 'assets/kitchen/broccoli.webp', 'assets/kitchen/burger.webp', 'assets/kitchen/caterpillar.webp', 'assets/kitchen/chef.webp', 'assets/kitchen/cherry.webp', 'assets/kitchen/chick.webp', 'assets/kitchen/crab.webp', 'assets/kitchen/croc.webp', 'assets/kitchen/egg.webp', 'assets/kitchen/explorer.webp', 'assets/kitchen/frog.webp', 'assets/kitchen/kitty.webp', 'assets/kitchen/mangosteen.webp', 'assets/kitchen/nachos.webp', 'assets/kitchen/pie.webp', 'assets/kitchen/piglet.webp', 'assets/kitchen/popcorn.webp', 'assets/kitchen/sloth.webp', 'assets/kitchen/snocone.webp', 'assets/kitchen/squid.webp', 'assets/kitchen/taco.webp', 'assets/kitchen/waffle.webp', 'assets/kitchen/yogafrog.webp', 'assets/kitchen/sign-open.webp', 'assets/kitchen/plant.webp', 'assets/kitchen/stool.webp', 'assets/fonts/fredoka.woff2',
 ];
 
 self.addEventListener('install', (e) => {
