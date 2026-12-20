@@ -68,7 +68,7 @@ export function popcount(m) {
   while (m) { m &= m - 1; c++; }
   return c;
 }
-const lowDigit = (m) => 31 - Math.clz32(m & -m);
+export const lowDigit = (m) => 31 - Math.clz32(m & -m);
 export function maskDigits(m) {
   const out = [];
   for (let d = 1; d <= 9; d++) if (m & (1 << d)) out.push(d);
@@ -165,8 +165,11 @@ export class LogicBoard {
     const b = ~(1 << d);
     for (const p of PEERS[i]) this.cand[p] &= b;
   }
+  // For hints: set `trace = []` to record every elimination as [cell, removedBits];
+  // each technique also leaves a description of what it found in `info`.
   elim(i, bits) {
     if (this.g[i] || !(this.cand[i] & bits)) return false;
+    if (this.trace) this.trace.push([i, this.cand[i] & bits]);
     this.cand[i] &= ~bits;
     return true;
   }
@@ -200,12 +203,15 @@ export class LogicBoard {
         const cells = unit.filter((i) => this.cand[i] & b);
         if (cells.length < 2) continue;
         const r = ROW[cells[0]], c = COL[cells[0]];
+        let line = -1;
         if (cells.every((i) => ROW[i] === r)) {
+          line = r;
           for (const i of UNITS[r]) if (BOX[i] !== bx && this.elim(i, b)) changed = true;
         } else if (cells.every((i) => COL[i] === c)) {
+          line = 9 + c;
           for (const i of UNITS[9 + c]) if (BOX[i] !== bx && this.elim(i, b)) changed = true;
         }
-        if (changed) return true;
+        if (changed) { this.info = { tech: 'pointing', d, cells, box: 18 + bx, line }; return true; }
       }
     }
     // claiming: line -> box
@@ -218,7 +224,7 @@ export class LogicBoard {
         if (cells.every((i) => BOX[i] === bx)) {
           for (const i of UNITS[18 + bx]) if (!UNITS[u].includes(i) && this.elim(i, b)) changed = true;
         }
-        if (changed) return true;
+        if (changed) { this.info = { tech: 'claiming', d, cells, box: 18 + bx, line: u }; return true; }
       }
     }
     return false;
@@ -234,7 +240,7 @@ export class LogicBoard {
         if (popcount(union) !== n) continue;
         let changed = false;
         for (const i of empties) if (!set.includes(i) && this.elim(i, union)) changed = true;
-        if (changed) return true;
+        if (changed) { this.info = { tech: 'naked', n, cells: set, digits: union, unit: u }; return true; }
       }
     }
     return false;
@@ -260,7 +266,7 @@ export class LogicBoard {
           const extra = this.cand[i] & ~keep;
           if (extra && this.elim(i, extra)) changed = true;
         }
-        if (changed) return true;
+        if (changed) { this.info = { tech: 'hidden', n, cells: [...cells], digits: keep, unit: u }; return true; }
       }
     }
     return false;
@@ -290,7 +296,14 @@ export class LogicBoard {
               if (!baseLines.includes(line) && this.elim(i, b)) changed = true;
             }
           }
-          if (changed) return true;
+          if (changed) {
+            const bases = baseLines.map((k) => (byRow ? k : 9 + k));
+            const cells = bases.flatMap((u) => UNITS[u].filter((i) => this.cand[i] & b));
+            const covers = [];
+            for (let x = 0; x < 9; x++) if (cover & (1 << x)) covers.push(byRow ? 9 + x : x);
+            this.info = { tech: 'fish', n, d, bases, covers, cells };
+            return true;
+          }
         }
       }
     }
@@ -313,7 +326,7 @@ export class LogicBoard {
           if (((m1 | m2) & pm) !== pm) continue;
           let changed = false;
           for (const i of PEERS[w1]) if (i !== p && isPeer(i, w2) && this.elim(i, zm)) changed = true;
-          if (changed) return true;
+          if (changed) { this.info = { tech: 'xywing', pivot: p, wings: [w1, w2], d: lowDigit(zm) }; return true; }
         }
       }
     }
@@ -331,7 +344,7 @@ export class LogicBoard {
           if (popcount(zm) !== 1 || (this.cand[w1] | this.cand[w2]) !== pm) continue;
           let changed = false;
           for (const i of PEERS[p]) if (i !== w1 && i !== w2 && isPeer(i, w1) && isPeer(i, w2) && this.elim(i, zm)) changed = true;
-          if (changed) return true;
+          if (changed) { this.info = { tech: 'xyzwing', pivot: p, wings: [w1, w2], d: lowDigit(zm) }; return true; }
         }
       }
     }
@@ -342,6 +355,10 @@ export class LogicBoard {
   step() {
     const s = this.nakedSingle() || this.hiddenSingle();
     if (s) { this.place(s.cell, s.digit); return 1; }
+    return this.stepElim();
+  }
+  // One elimination technique (no placing). Returns level used or 0 if none applies.
+  stepElim() {
     if (this.lockedCandidates()) return 2;
     if (this.nakedSubset(2) || this.hiddenSubset(2) || this.nakedSubset(3) || this.hiddenSubset(3)) return 3;
     if (this.fish(2) || this.xyWing()) return 4;
