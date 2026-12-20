@@ -385,8 +385,8 @@ export const DIFFICULTIES = [
   { id: 'easy', name: 'Easy', min: 1, max: 1, clues: 40, mult: 1 },
   { id: 'medium', name: 'Medium', min: 1, max: 1, clues: 33, mult: 2 },
   { id: 'hard', name: 'Hard', min: 2, max: 3, clues: 28, mult: 3 },
-  { id: 'expert', name: 'Expert', min: 3, max: 3, clues: 0, mult: 4 },
-  { id: 'master', name: 'Master', min: 4, max: 5, clues: 0, mult: 5 },
+  { id: 'expert', name: 'Expert', min: 3, max: 3, clues: 27, mult: 4 },
+  { id: 'master', name: 'Master', min: 4, max: 5, clues: 26, mult: 5 },
   { id: 'extreme', name: 'Extreme', min: 6, max: 6, clues: 26, mult: 6 },
 ];
 export const diffById = (id) => DIFFICULTIES.find((d) => d.id === id);

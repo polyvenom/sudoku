@@ -46,7 +46,7 @@ function fmtTime(ms) {
   return h ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
 }
 const fmtDateLong = (s) => { const d = parseDate(s); return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
-const DAILY_DIFF = ['expert', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert']; // Sun..Sat
+const DAILY_DIFF = ['hard', 'medium', 'medium', 'hard', 'medium', 'hard', 'hard']; // Sun..Sat (Thais: medium-hard only)
 const dailyDiffFor = (s) => DAILY_DIFF[parseDate(s).getDay()];
 const randomSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0;
 
