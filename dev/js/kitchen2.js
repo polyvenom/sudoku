@@ -462,8 +462,8 @@ function emote(seat, text) {
 
 function take(seat, item) {
   seat.left--;
-  // a little patience back for every dish that arrives
-  seat.waited = Math.max(0, seat.waited - seat.limit * 0.08);
+  // every dish that arrives resets the customer's patience (Tom 2026-12-20; was +8%)
+  seat.waited = 0;
   const b = seat.el.querySelector('.order .badge');
   if (b) { b.textContent = seat.left; b.classList.remove('tick'); void b.offsetWidth; b.classList.add('tick'); }
   seat.el.classList.remove('munch'); void seat.el.offsetWidth; seat.el.classList.add('munch');
