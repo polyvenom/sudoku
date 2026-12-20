@@ -173,11 +173,17 @@ export function reload() { if (deps) data = loadData(); }
 const ms = () => (S ? Math.round(performance.now() - S.t0) : 0);
 const laneLens = () => S.lanes.map((l) => l.length);
 const rectOf = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+function seatHidden(seat) {
+  if (seat.anim && seat.anim.playState === 'running') return false;   // mid walk-in
+  const r = seat.el.getBoundingClientRect(), R = $('k2-restaurant').getBoundingClientRect();
+  return Number(getComputedStyle(seat.el).opacity) < 0.5 || r.width < 2 || r.right < R.left || r.left > R.right;
+}
 function snapshot() {
   return {
     L: S.L, ms: ms(), lanes: laneLens(), used: used(), queue: S.queue.length, served: S.served, walkouts: S.walkouts,
     belt: S.slots.map((s) => (s ? s.type.slice(0, 4) : '')).join(','),
-    seats: S.seats.map((s) => (s.state === 'active' ? `${s.order.slice(0, 4)}x${s.left}@${Math.round((100 * s.waited) / s.limit)}%` : s.state)),
+    // "!hid" = the model says a customer is waiting but the screen shows nothing there
+    seats: S.seats.map((s) => (s.state === 'active' ? `${s.order.slice(0, 4)}x${s.left}@${Math.round((100 * s.waited) / s.limit)}%${seatHidden(s) ? '!hid' : ''}` : s.state)),
     rects: { lanes: rectOf($('k2-lanes')), rest: rectOf($('k2-restaurant')), vw: innerWidth, vh: innerHeight },
   };
 }
@@ -308,17 +314,26 @@ function walk(seat, dir) {
   const facingLeft = dir === 'in' ? outward > 0 : outward < 0;
   who.classList.add('walking');
   who.classList.toggle('flip', facingLeft);
-  const a = seat.el.animate(
+  // One animation per seat. The walk-out holds its end state (hidden) until the next walk-in,
+  // which must cancel it: iOS Safari doesn't reliably drop a replaced 'forwards' animation, so
+  // a leftover walk-out re-hid the new customer the moment their walk-in ended (v16 bug).
+  stopWalk(seat);
+  seat.anim = seat.el.animate(
     [{ transform: `translateX(calc(-50% + ${from}px))`, opacity: dir === 'in' ? 0 : 1 }, { transform: `translateX(calc(-50% + ${to}px))`, opacity: dir === 'in' ? 1 : 0 }],
-    { duration: ARRIVE_MS, easing: dir === 'in' ? 'ease-out' : 'ease-in', fill: 'forwards' },
+    { duration: ARRIVE_MS, easing: dir === 'in' ? 'ease-out' : 'ease-in', fill: dir === 'in' ? 'backwards' : 'forwards' },
   );
-  a.onfinish = () => { if (dir === 'in') { who.classList.remove('walking', 'flip'); a.cancel(); } };
+  if (dir === 'in') seat.anim.onfinish = () => who.classList.remove('walking', 'flip');
+}
+function stopWalk(seat) {
+  for (const a of seat.el.getAnimations ? seat.el.getAnimations() : []) a.cancel();
+  if (seat.anim) seat.anim.cancel();
+  seat.anim = null;
 }
 
 function seatNext(seat) {
   if (!S || S.over || S.walkouts >= S.p.strikes) return;
   S.pending = Math.max(0, S.pending - 1);
-  if (S.nextOrder >= S.orders.length) { seat.state = 'empty'; seat.face = null; seat.el.innerHTML = ''; return; }
+  if (S.nextOrder >= S.orders.length) { stopWalk(seat); seat.state = 'empty'; seat.face = null; seat.el.innerHTML = ''; return; }
   const o = S.orders[S.nextOrder++];
   seat.order = o.type;
   seat.left = o.count;
@@ -479,7 +494,7 @@ function walkOut(seat) {
   S.goal++;
   S.pending++;
   deps.haptic();
-  diag.log('k2_walkout', { ms: ms(), order: seat.order, left: seat.left, boss: seat.boss, n: S.walkouts });
+  diag.log('k2_walkout', { ms: ms(), order: seat.order, left: seat.left, boss: seat.boss, n: S.walkouts, hid: seatHidden(seat) });
   seat.el.classList.add('angry');
   seat.el.querySelector('.order').innerHTML = '<span class="huff">💢</span>';
   renderHud();
