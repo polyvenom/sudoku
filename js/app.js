@@ -48,6 +48,9 @@ function fmtTime(ms) {
 const fmtDateLong = (s) => { const d = parseDate(s); return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
 const DAILY_DIFF = ['hard', 'medium', 'medium', 'hard', 'medium', 'hard', 'hard']; // Sun..Sat (Thais: medium-hard only)
 const dailyDiffFor = (s) => DAILY_DIFF[parseDate(s).getDay()];
+// An unfinished daily from before a schedule change (e.g. an Expert started before v14 made
+// dailies Medium/Hard) is dropped, so that day restarts at its current difficulty.
+const dailyGame = (date) => { const r = daily[date]; return r && !r.done && r.game && r.game.diff === dailyDiffFor(date) ? r.game : null; };
 const randomSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0;
 
 function toast(msg, ms = 1800) {
@@ -174,7 +177,8 @@ async function newClassic(diffId) {
 async function playDaily(date) {
   const rec = daily[date];
   if (rec && rec.done) { toast('Already completed ✓'); return; }
-  if (rec && rec.game) { G = rec.game; enterGame(); return; }
+  if (dailyGame(date)) { G = dailyGame(date); enterGame(); return; }
+  if (rec && rec.game) delete rec.game; // stale (old schedule): start over
   const diff = dailyDiffFor(date);
   const res = await withLoading(() => generate(diff, hashString(`daily:${date}`)));
   G = makeGame({ ...res, diff, kind: 'daily', date });
@@ -602,7 +606,7 @@ function renderHome() {
   const streak = dailyStreak();
   $('home-daily-streak').textContent = streak ? `🔥 ${streak} day${streak > 1 ? 's' : ''} in a row` : '';
   $('home-daily-badge').textContent = rec.done ? '✅' : '';
-  $('home-daily-btn').textContent = rec.done ? `Solved in ${fmtTime(rec.time)}` : rec.game ? 'Continue' : 'Play';
+  $('home-daily-btn').textContent = rec.done ? `Solved in ${fmtTime(rec.time)}` : dailyGame(t) ? 'Continue' : 'Play';
   const won = DIFFICULTIES.reduce((a, d) => a + statFor(d.id).won, 0);
   const solvedDaily = Object.values(daily).filter((r) => r.done).length;
   $('home-summary').innerHTML = `<div><b>${won}</b><small>Games won</small></div><div><b>${solvedDaily}</b><small>Dailies</small></div><div><b>${streak}</b><small>Day streak</small></div>`;
@@ -634,7 +638,7 @@ function renderDaily() {
     const rec = daily[ds];
     if (ds > tStr) b.classList.add('future'); else avail++;
     if (rec && rec.done) { b.classList.add('done'); done++; }
-    else if (rec && rec.game) b.classList.add('started');
+    else if (dailyGame(ds)) b.classList.add('started');
     if (ds === tStr) b.classList.add('today');
     if (ds === calSel) b.classList.add('selected');
     grid.appendChild(b);
@@ -651,7 +655,7 @@ function renderDaily() {
     info.textContent = rec.done
       ? `${fmtDateLong(calSel)} · ${dn} · solved in ${fmtTime(rec.time)}`
       : `${fmtDateLong(calSel)} · ${dn}`;
-    btn.textContent = rec.done ? 'Completed ✓' : rec.game ? 'Continue' : 'Play';
+    btn.textContent = rec.done ? 'Completed ✓' : dailyGame(calSel) ? 'Continue' : 'Play';
     btn.disabled = !!rec.done;
     btn.style.opacity = rec.done ? 0.5 : 1;
     btn.classList.remove('hidden');
