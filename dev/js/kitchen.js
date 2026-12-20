@@ -5,6 +5,8 @@
 // food nobody wants, and the level is lost.
 // Art: Glitch (Tiny Speck), released CC0 / public domain. See assets/kitchen/CREDITS.md.
 import { DISHES, CUSTOMERS, CUSTOMER_SCALE, levelParams, buildLevel } from './kitchen-core.js';
+import { mulberry32 } from './engine.js';
+import * as diag from './diag.js';
 
 const VISIBLE = 5;          // dishes shown per lane (fading toward the back)
 let ITEM = 40;              // belt item size (px), scaled to slot spacing
@@ -114,16 +116,96 @@ export function init(d) {
     if (!S || S.over) { showMenu(); return; }
     S.paused = true;
     const ok = await deps.confirmBox('Leave this level?', 'Progress in this level will be lost.', 'Leave');
-    if (ok) showMenu(); else if (S) { S.paused = false; S.last = performance.now(); }
+    if (ok) { logEnd('left'); showMenu(); } else if (S) { S.paused = false; S.last = performance.now(); }
   });
+  $('kp-report').addEventListener('click', report);
   $('lanes').addEventListener('pointerdown', (e) => {
     const lane = e.target.closest('[data-lane]');
-    if (!lane) return;
+    if (!lane) { if (S && !S.over) S.taps.push([ms(), -1, String(e.target.className || e.target.id || e.target.tagName).slice(0, 20)]); return; }
     e.preventDefault();
     tapLane(Number(lane.dataset.lane));
   });
-  document.addEventListener('visibilitychange', () => { if (S) S.last = performance.now(); });
-  window.addEventListener('resize', () => { if (S && !S.over) { S.geo = computeGeometry(); sizeItems(); drawBelt(); placeSeats(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (S) { S.last = performance.now(); diag.log('k_vis', { hidden: document.hidden, ms: ms() }); }
+  });
+  window.addEventListener('resize', () => {
+    if (S && !S.over) {
+      S.geo = computeGeometry(); sizeItems(); drawBelt(); placeSeats();
+      diag.log('k_resize', { ms: ms(), w: innerWidth, h: innerHeight, rw: Math.round(S.geo.w), rh: Math.round(S.geo.h) });
+    }
+  });
+}
+
+// ---------- diagnostics (see diag.js) ----------
+const ms = () => (S ? Math.round(performance.now() - S.t0) : 0);
+const laneLens = () => S.lanes.map((l) => l.length);
+const rectOf = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+
+// Compares what the game thinks is on screen with what the page actually shows.
+function screenIssues() {
+  const issues = [];
+  const box = $('lanes');
+  const kids = box.children;
+  const lr = box.getBoundingClientRect();
+  if (kids.length !== 5) issues.push(`lane buttons ${kids.length}/5`);
+  if (lr.height < 40) issues.push(`lanes area height ${Math.round(lr.height)}`);
+  S.lanes.forEach((lane, i) => {
+    const el = kids[i];
+    if (!el) return;
+    const imgs = el.querySelectorAll('.li img');
+    const want = Math.min(VISIBLE, lane.length);
+    if (imgs.length !== want) issues.push(`lane${i} shows ${imgs.length}/${want}`);
+    const r = el.getBoundingClientRect();
+    if (want && r.height < 30) issues.push(`lane${i} height ${Math.round(r.height)}`);
+    const top = imgs[0];
+    if (!top) return;
+    if (top.complete && !top.naturalWidth) issues.push(`lane${i} image failed ${top.src.split('/').pop()}`);
+    const cs = getComputedStyle(top);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.05) issues.push(`lane${i} top hidden`);
+    const tr = top.getBoundingClientRect();
+    if (tr.width < 4 || tr.height < 4) issues.push(`lane${i} top size ${Math.round(tr.width)}x${Math.round(tr.height)}`);
+    if (tr.bottom < lr.top || tr.top > lr.bottom || tr.right < lr.left || tr.left > lr.right) issues.push(`lane${i} top off-screen`);
+  });
+  const beltModel = S.slots.filter(Boolean).length;
+  const beltDom = $('restaurant').querySelectorAll('.kitem').length;
+  if (beltDom < beltModel) issues.push(`belt shows ${beltDom}/${beltModel}`);
+  return issues;
+}
+
+function snapshot() {
+  return {
+    L: S.L, ms: ms(), lanes: laneLens(), used: used(), queue: S.queue.length, served: S.served,
+    belt: S.slots.map((s) => (s ? s.type.slice(0, 3) : '')).join(','),
+    seats: S.seats.map((s) => (s.state === 'active' ? `${s.order.slice(0, 3)}x${s.left}` : s.state)),
+    tops: S.lanes.map((l) => l.slice(0, VISIBLE).map((t) => t.slice(0, 3)).join('/')),
+    rects: { lanes: rectOf($('lanes')), rest: rectOf($('restaurant')), vw: innerWidth, vh: innerHeight },
+  };
+}
+
+function healthCheck() {
+  const issues = screenIssues();
+  const key = issues.join('; ');
+  if (key !== S.lastIssue) {
+    if (key) diag.log('k_anomaly', { issues, ...snapshot() });
+    else if (S.lastIssue) diag.log('k_anomaly_gone', { ms: ms() });
+    S.lastIssue = key;
+  }
+}
+
+function logEnd(result, reason = '') {
+  if (!S || S.ended) return;
+  S.ended = true;
+  diag.log('k_end', { result, reason, ...snapshot(), goal: S.goal, seed: S.seed, taps: S.taps });
+  diag.flush(`kitchen-${result}`);
+}
+
+async function report() {
+  const btn = $('kp-report');
+  diag.log('k_report', S && !S.over ? { ...snapshot(), issues: screenIssues(), seed: S.seed, taps: S.taps } : { menu: true });
+  btn.classList.add('sent');
+  const ok = await diag.flush('report');
+  deps.toast(ok ? 'Sent to the home server. Thanks!' : 'Saved. It will send when online.', 2200);
+  setTimeout(() => btn.classList.remove('sent'), 1500);
 }
 
 export function showMenu() {
@@ -139,6 +221,7 @@ export function showMenu() {
 }
 
 function stop() {
+  if (S && !S.over) logEnd('abandoned');
   cancelAnimationFrame(raf);
   raf = 0;
   if (S) { S.over = true; }
@@ -150,7 +233,9 @@ function stop() {
 function start(L) {
   stop();
   deps.closeOverlays();
-  const { p, orders, lanes } = buildLevel(L);
+  // Seeded so a reported level can be rebuilt exactly (seed + taps are in the log).
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] >>> 0;
+  const { p, orders, lanes } = buildLevel(L, mulberry32(seed));
   document.body.classList.add('in-game');
   $('kitchen-menu').classList.add('hidden');
   $('kitchen-play').classList.remove('hidden');
@@ -158,7 +243,7 @@ function start(L) {
     L, p, orders, lanes, nextOrder: 0, served: 0, goal: orders.length,
     slots: new Array(p.capacity).fill(null), offset: 0, queue: [], // queue: dishes waiting at the belt entry {type, el, ready}
     seats: [], over: false, paused: false, last: performance.now(), pending: 0,
-    faces: [],
+    faces: [], seed, t0: performance.now(), taps: [], nextCheck: 0, nextSnap: 15000, lastIssue: '', ended: false,
   };
   S.geo = computeGeometry();
   sizeItems();
@@ -175,6 +260,10 @@ function start(L) {
   $('kp-level').textContent = `Level ${L}`;
   renderLanes();
   renderHud();
+  diag.log('k_start', {
+    L, seed, p: { types: p.types, customers: p.customers, order: [p.minOrder, p.maxOrder], chunk: p.chunkMax, cap: p.capacity, loop: p.loopSecs, noise: p.noise },
+    lanes: laneLens(), rects: { lanes: rectOf($('lanes')), rest: rectOf($('restaurant')), vw: innerWidth, vh: innerHeight },
+  });
   raf = requestAnimationFrame(tick);
 }
 
@@ -257,7 +346,8 @@ function renderHud() {
 function tapLane(i) {
   if (!S || S.over || S.paused) return;
   const lane = S.lanes[i];
-  if (!lane.length) return;
+  if (!lane.length) { S.taps.push([ms(), i, 'empty']); return; }
+  S.taps.push([ms(), i]);
   if (used() >= S.p.capacity) { overflow(i); return; }
   const laneEl = $('lanes').children[i];
   laneEl.classList.remove('press'); void laneEl.offsetWidth; laneEl.classList.add('press');
@@ -386,6 +476,9 @@ function tick(t) {
   }
   renderHud();
   checkJam();
+  const now = ms();
+  if (now >= S.nextCheck) { S.nextCheck = now + 1000; healthCheck(); }
+  if (now >= S.nextSnap) { S.nextSnap = now + 15000; diag.log('k_snap', snapshot()); }
 }
 
 function checkJam() {
@@ -416,6 +509,7 @@ function modal(icon, title, sub, primary, onPrimary, secondary, onSecondary) {
 
 function win() {
   if (!S || S.over) return;
+  logEnd('win');
   S.over = true;
   const L = S.L;
   if (data.level <= L) data.level = L + 1;
@@ -430,6 +524,7 @@ function win() {
 
 function lose(title, sub) {
   if (!S || S.over) return;
+  logEnd('lose', title);
   S.over = true;
   deps.haptic();
   const L = S.L;

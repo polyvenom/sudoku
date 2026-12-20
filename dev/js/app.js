@@ -4,6 +4,8 @@ import {
 import { APP_VERSION, DEV } from './config.js';
 import * as P from './profiles.js';
 import * as Kitchen from './kitchen.js';
+import { findHint } from './hints.js';
+import * as diag from './diag.js';
 
 // ---------------- Storage ----------------
 const KEYS = { settings: P.keyFor('settings'), game: P.keyFor('game'), daily: P.keyFor('daily'), stats: P.keyFor('stats') };
@@ -182,6 +184,7 @@ async function playDaily(date) {
 }
 
 function enterGame() {
+  if (hintView) closeHint();
   sel = -1;
   notesMode = false;
   paused = false;
@@ -198,6 +201,7 @@ function openLose() {
 }
 
 function leaveGame() {
+  if (hintView) closeHint();
   if (G) saveGame();
   G = null;
   showTab(currentTab === 'daily' ? 'daily' : 'home');
@@ -225,6 +229,7 @@ window.addEventListener('pagehide', () => saveGame());
 
 function setPaused(p) {
   if (!G || G.status !== 'playing') return;
+  if (hintView) closeHint();
   paused = p;
   lastTick = performance.now();
   render();
@@ -291,19 +296,22 @@ function render() {
   for (let i = 0; i < 81; i++) {
     const el = cellEls[i];
     const cls = ['cell', `r${ROW[i]}`, `c${COL[i]}`];
-    if (sel >= 0 && !paused) {
+    const look = hintView ? hintCellLook(i) : null;
+    if (look) cls.push(...look.cls);
+    else if (sel >= 0 && !paused) {
       if (i === sel) cls.push('sel');
       else if (settings.highlightSame && sv && v[i] === sv) cls.push('same');
       else if (settings.highlightArea && (ROW[i] === ROW[sel] || COL[i] === COL[sel] || BOX[i] === BOX[sel])) cls.push('area');
     }
     if (v[i] && !G.puzzle[i]) cls.push(settings.autoCheck && isWrong(i) ? 'wrong' : 'user');
-    if (dup[i] && sv && v[i] === sv) cls.push('conflict');
+    if (!look && dup[i] && sv && v[i] === sv) cls.push('conflict');
     const prevFlash = el.classList.contains('flash') ? ' flash' : '';
     const prevHint = el.classList.contains('hinted') ? ' hinted' : '';
     el.className = cls.join(' ') + prevFlash + prevHint;
 
     let content;
-    if (v[i]) content = `<span class="v">${v[i]}</span>`;
+    if (look && look.content) content = look.content;
+    else if (v[i]) content = `<span class="v">${v[i]}</span>`;
     else if (G.notes[i]) {
       let h = '<div class="notes">';
       for (let d = 1; d <= 9; d++) {
@@ -359,7 +367,7 @@ function afterCorrect(i) {
 }
 
 function enterDigit(d) {
-  if (!G || G.status !== 'playing' || paused || sel < 0) return;
+  if (!G || G.status !== 'playing' || paused || sel < 0 || hintView) return;
   const i = sel;
   if (isLocked(i)) return;
   if (notesMode) {
@@ -393,7 +401,7 @@ function enterDigit(d) {
 }
 
 function erase() {
-  if (!G || G.status !== 'playing' || paused || sel < 0) return;
+  if (!G || G.status !== 'playing' || paused || sel < 0 || hintView) return;
   if (isLocked(sel) || (!G.values[sel] && !G.notes[sel])) return;
   pushHistory();
   G.values[sel] = 0;
@@ -402,7 +410,7 @@ function erase() {
 }
 
 function undo() {
-  if (!G || G.status !== 'playing' || paused) return;
+  if (!G || G.status !== 'playing' || paused || hintView) return;
   const h = G.history.pop();
   if (!h) { toast('Nothing to undo'); return; }
   G.values = h.v.split('').map(Number);
@@ -410,31 +418,106 @@ function undo() {
   saveGame(); render();
 }
 
+// ---------------- Hints (explained, sudoku.com style) ----------------
+// A hint opens a small panel over the controls and walks through the reasoning page by page;
+// the number only goes in when the player taps Done.
+let hintView = null; // { h, page }
+
 function hint() {
   if (!G || G.status !== 'playing' || paused) return;
-  let t = -1;
-  if (sel >= 0 && !G.puzzle[sel] && G.values[sel] !== G.solution[sel]) t = sel;
-  if (t < 0) {
-    const known = G.values.map((v, i) => (v === G.solution[i] ? v : 0));
-    const lb = new LogicBoard(known);
-    const s = lb.nakedSingle() || lb.hiddenSingle();
-    if (s) t = s.cell;
-    else {
-      const empties = known.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
-      t = empties[Math.floor(Math.random() * empties.length)];
-    }
-  }
-  if (t === undefined || t < 0) return;
+  if (hintView) { closeHint(); return; }
+  const h = findHint(G.values, G.solution, sel);
+  if (!h) return;
+  diag.log('hint', { title: h.title, diff: G.diff, pages: h.pages.length });
+  hintView = { h, page: 0 };
+  $('screen-game').classList.add('hint-open');
+  $('hint-sheet').classList.remove('hidden');
+  renderHint();
+}
+function closeHint() {
+  hintView = null;
+  $('screen-game').classList.remove('hint-open');
+  $('hint-sheet').classList.add('hidden');
+  render();
+}
+function hintPage(delta) {
+  if (!hintView) return;
+  const n = hintView.h.pages.length;
+  const next = hintView.page + delta;
+  if (next >= n) { applyHint(); return; }
+  hintView.page = Math.max(0, next);
+  renderHint();
+}
+function applyHint() {
+  const { h } = hintView;
+  closeHint();
+  if (!G || G.status !== 'playing') return;
   pushHistory();
-  G.values[t] = G.solution[t];
-  G.notes[t] = 0;
-  G.hints++;
-  sel = t;
-  const el = cellEls[t];
-  el.classList.remove('hinted'); void el.offsetWidth; el.classList.add('hinted');
-  setTimeout(() => el.classList.remove('hinted'), 950);
-  afterCorrect(t);
+  if (h.action.erase !== undefined) {
+    const i = h.action.erase;
+    G.values[i] = 0;
+    sel = i;
+  } else {
+    const { cell, d } = h.action.place;
+    G.values[cell] = d;
+    G.notes[cell] = 0;
+    G.hints++;
+    sel = cell;
+    const el = cellEls[cell];
+    el.classList.remove('hinted'); void el.offsetWidth; el.classList.add('hinted');
+    setTimeout(() => el.classList.remove('hinted'), 950);
+    afterCorrect(cell);
+  }
   saveGame(); render();
+}
+function renderHint() {
+  const { h, page } = hintView;
+  const p = h.pages[page];
+  const last = page === h.pages.length - 1;
+  $('hint-title').textContent = h.title;
+  // Page text is built by hints.js from digits only; <g>/<u> mark the green/blue phrases.
+  $('hint-text').innerHTML = p.text.replace(/<g>/g, '<span class="hk">').replace(/<u>/g, '<span class="hu">').replace(/<\/[gu]>/g, '</span>');
+  $('hint-dots').innerHTML = h.pages.length > 1 ? h.pages.map((_, k) => `<i class="${k === page ? 'on' : ''}"></i>`).join('') : '';
+  $('hint-prev').classList.toggle('invisible', page === 0);
+  const nx = $('hint-next');
+  nx.classList.toggle('done', last);
+  nx.innerHTML = last ? (h.action.erase !== undefined ? 'Remove it' : 'Done') : '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  render();
+}
+
+// Per-cell look while a hint page is showing.
+function hintCellLook(i) {
+  const p = hintView.h.pages[hintView.page];
+  if (!p._sets) {
+    p._sets = {
+      key: new Set(p.key), area: new Set(p.area), outline: new Set(p.outline),
+      cands: new Map(p.cands), elim: new Map(p.elim),
+    };
+  }
+  const S = p._sets;
+  const cls = ['hint-dim'];
+  if (S.area.has(i)) cls.push('h-area');
+  if (S.key.has(i)) cls.push('h-key');
+  if (i === p.target) cls.push('h-target');
+  if (S.outline.has(i)) {
+    const r = ROW[i], c = COL[i];
+    if (r === 0 || !S.outline.has(i - 9)) cls.push('ol-t');
+    if (r === 8 || !S.outline.has(i + 9)) cls.push('ol-b');
+    if (c === 0 || !S.outline.has(i - 1)) cls.push('ol-l');
+    if (c === 8 || !S.outline.has(i + 1)) cls.push('ol-r');
+  }
+  let content = null;
+  if (p.ghost && p.ghost.cell === i) content = `<span class="v ghost">${p.ghost.d}</span>`;
+  else if (!G.values[i] && (S.cands.has(i) || S.elim.has(i))) {
+    const m = S.cands.get(i) || 0, x = S.elim.get(i) || 0;
+    let h = '<div class="notes">';
+    for (let d = 1; d <= 9; d++) {
+      const b = 1 << d;
+      h += x & b ? `<span class="x">${d}</span>` : `<span>${m & b ? d : ''}</span>`;
+    }
+    content = h + '</div>';
+  }
+  return { cls, content };
 }
 
 // ---------------- Win / lose ----------------
@@ -784,7 +867,10 @@ const actions = {
   'leave-game': () => leaveGame(),
   'toggle-pause': () => setPaused(!paused),
   undo, erase, hint,
-  notes: () => { notesMode = !notesMode; render(); },
+  notes: () => { if (hintView) return; notesMode = !notesMode; render(); },
+  'hint-prev': () => hintPage(-1),
+  'hint-next': () => hintPage(1),
+  'hint-close': () => closeHint(),
   'win-new': () => { closeOverlays(); const kind = G.kind; const d = G.diff; G = null; if (kind === 'daily') showTab('daily'); else newClassic(d); },
   'win-home': () => { closeOverlays(); G = null; showTab('home'); },
   'second-chance': secondChance,
@@ -868,6 +954,7 @@ $('board').addEventListener('pointerdown', (e) => {
   const c = e.target.closest('[data-i]');
   if (!c || !G) return;
   e.preventDefault();
+  if (hintView) return;
   if (paused) { setPaused(false); return; }
   sel = Number(c.dataset.i);
   render();

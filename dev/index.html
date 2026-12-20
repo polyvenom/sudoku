@@ -122,6 +122,7 @@
           <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <h1 id="kp-level"></h1>
+        <button class="kp-report" id="kp-report" aria-label="Report a problem">🐞</button>
         <div class="kp-served"><span class="kp-heart">♥</span><b id="kp-served"></b></div>
       </header>
       <div class="restaurant" id="restaurant">
@@ -167,6 +168,16 @@
       <button class="tool" data-action="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hint</span></button>
     </div>
     <div class="numpad" id="numpad"></div>
+    <div class="hint-sheet hidden" id="hint-sheet">
+      <button class="hint-close" data-action="hint-close" aria-label="Close hint">×</button>
+      <h3 id="hint-title"></h3>
+      <p id="hint-text"></p>
+      <div class="hint-nav">
+        <button class="hint-btn" id="hint-prev" data-action="hint-prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="hint-dots" id="hint-dots"></div>
+        <button class="hint-btn" id="hint-next" data-action="hint-next" aria-label="Next"></button>
+      </div>
+    </div>
   </section>
 
   <!-- TAB BAR -->

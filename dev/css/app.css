@@ -164,6 +164,44 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 @keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 .cell .v { animation: pop .18s ease; }
 
+/* Explained hints */
+:root { --hint-dim: #8d939b; --hint-dim-ink: #3b4047; --hint-area: #b8dcf7; --hint-key: #36b24a; --hint-ol: #1e5fd6; }
+:root[data-theme='dark'] { --hint-dim: #2a2e35; --hint-dim-ink: #7b838e; --hint-area: #24476b; --hint-key: #2f9c42; --hint-ol: #6aa6ff; }
+#screen-game { position: relative; }
+#screen-game.hint-open .tools, #screen-game.hint-open .numpad { visibility: hidden; }
+#screen-game.hint-open .game-info, #screen-game.hint-open .topbar { opacity: .35; pointer-events: none; }
+.cell.hint-dim { background: var(--hint-dim); color: var(--hint-dim-ink); }
+.cell.hint-dim.user { color: var(--hint-dim-ink); }
+.cell.h-area { background: var(--hint-area); color: var(--ink); }
+.cell.h-key { background: var(--hint-key); color: #fff; }
+.cell.h-target { background: var(--surface); }
+.cell.hint-dim .notes span { color: var(--ink); }
+.cell.hint-dim .notes span.x { color: var(--error); text-decoration: line-through; text-decoration-thickness: 2px; }
+.cell::after { content: ''; position: absolute; inset: -1px; pointer-events: none; border: 0 solid var(--hint-ol); z-index: 1; }
+.cell.ol-t::after { border-top-width: 3px; } .cell.ol-b::after { border-bottom-width: 3px; }
+.cell.ol-l::after { border-left-width: 3px; } .cell.ol-r::after { border-right-width: 3px; }
+.cell .v.ghost { color: var(--ink-3); animation: pop .25s ease; }
+.hint-sheet {
+  position: absolute; left: 8px; right: 8px; bottom: calc(var(--safe-bottom) + 8px); max-width: 540px; margin: 0 auto;
+  min-height: 176px; background: var(--surface); border-radius: 20px; box-shadow: 0 -4px 28px rgba(0,0,0,.18);
+  display: flex; flex-direction: column; padding: 16px 18px 10px; text-align: center; z-index: 5;
+  animation: sheetUp .22s ease;
+}
+.hint-sheet h3 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
+.hint-sheet p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink-2); flex: 1; }
+.hint-sheet .hk { color: var(--hint-key); font-weight: 700; }
+.hint-sheet .hu { color: var(--hint-ol); font-weight: 700; }
+.hint-close { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; font-size: 24px; color: var(--ink-3); border-radius: 10px; }
+.hint-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.hint-btn { min-width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); border-radius: 12px; font-weight: 700; font-size: 17px; }
+.hint-btn:active { background: var(--surface-2); }
+.hint-btn.done { padding: 0 14px; }
+.hint-btn.invisible { visibility: hidden; }
+.hint-dots { display: flex; gap: 6px; }
+.hint-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.hint-dots i.on { background: var(--accent); }
+@keyframes sheetUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 .pause-overlay {
   position: absolute; inset: 0; background: var(--surface); border-radius: 6px; border: 2px solid var(--line-strong);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--accent); font-weight: 650;
@@ -374,6 +412,8 @@ body.in-game #screen-kitchen { padding-bottom: calc(var(--safe-bottom) + 6px); o
 .kitchen-play { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .kp-served { min-width: 72px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 16px; font-weight: 600; padding: 5px 10px; margin-right: 4px; border-radius: 16px; background: var(--k-card); border: 2px solid var(--k-line); font-variant-numeric: tabular-nums; }
 .kp-heart { color: var(--k-accent); font-size: 16px; }
+.kp-report { width: 38px; height: 38px; margin-right: 6px; border-radius: 12px; font-size: 18px; opacity: .55; display: grid; place-items: center; }
+.kp-report:active, .kp-report.sent { opacity: 1; background: var(--k-card); transform: scale(1.1); }
 
 .restaurant {
   position: relative; margin: 0 8px; height: min(46dvh, 400px); flex: none; border-radius: 24px; overflow: hidden;
