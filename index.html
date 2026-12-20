@@ -47,6 +47,10 @@
         <img class="k-emoji" src="assets/kitchen/chef.webp" alt="">
         <span><b>Kitchen</b><small>Serve hungry critters off the conveyor belt</small></span>
       </button>
+      <button class="kitchen-card k2-card" data-tab-link="kitchen2">
+        <span class="k-emoji"><span class="k2-sprite k2-face"></span></span>
+        <span><b>Kitchen 2 <em class="k2-new">NEW</em></b><small>Take the food truck around the city</small></span>
+      </button>
       <div class="home-summary" id="home-summary"></div>
       </div>
 
@@ -134,6 +138,55 @@
       </div>
       <div class="capacity"><div class="cap-fill" id="cap-fill"></div><span id="cap-text"></span></div>
       <div class="lanes" id="lanes"></div>
+    </div>
+  </section>
+
+  <!-- KITCHEN 2 (separate from Kitchen; own save key 'kitchen2') -->
+  <section class="screen hidden" id="screen-kitchen2" data-tab="kitchen2">
+    <div id="k2-menu" class="kitchen-menu">
+      <header class="topbar">
+        <button class="icon-btn" id="k2m-back" aria-label="Back">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h1>Kitchen 2</h1><div class="spacer"></div>
+      </header>
+      <div class="km-body k2m-body">
+        <span class="k2-sprite k2m-chef" id="k2m-chef"></span>
+        <h2 id="k2m-level"></h2>
+        <p class="km-info k2m-venue" id="k2m-venue"></p>
+        <p class="k2m-shift" id="k2m-shift"></p>
+        <div class="k2m-twists" id="k2m-twists"></div>
+        <small class="k2m-twist-text" id="k2m-twist-text"></small>
+        <div class="km-dishes k2m-dishes" id="k2m-dishes"></div>
+        <button class="btn btn-primary" id="k2m-play">Play</button>
+        <small class="km-cleared" id="k2m-stars"></small>
+        <div class="k2m-route" id="k2m-route"></div>
+        <div class="km-how">
+          <div><span>👆</span>Tap a lane to send its top dish onto the belt.</div>
+          <div><span>⏳</span>Watch each customer's patience bar. Three walk-outs and the level is lost.</div>
+          <div><span>⭐</span>No walk-outs = 3 stars. Beat a boss shift to add decor to that venue.</div>
+        </div>
+        <p class="km-credit">Food art: CC0 pixel packs · People &amp; decor: licensed asset packs · Font: Fredoka (OFL)</p>
+      </div>
+    </div>
+    <div id="k2-play" class="kitchen-play hidden">
+      <header class="topbar">
+        <button class="icon-btn" id="k2p-back" aria-label="Back">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h1 id="k2p-level"></h1>
+        <button class="kp-report" id="k2p-report" aria-label="Report a problem">🐞</button>
+        <div class="kp-served k2p-stars" id="k2p-stars"></div>
+        <div class="kp-served"><span class="kp-heart">♥</span><b id="k2p-served"></b></div>
+      </header>
+      <div class="k2p-venue" id="k2p-venue"></div>
+      <div class="restaurant k2-restaurant" id="k2-restaurant">
+        <div class="k2-decor" id="k2-decor"></div>
+        <div class="belt" id="k2-belt"></div>
+        <span class="k2-sprite k2-chef" id="k2-chef"></span>
+      </div>
+      <div class="capacity"><div class="cap-fill" id="k2-cap-fill"></div><span id="k2-cap-text"></span></div>
+      <div class="lanes" id="k2-lanes"></div>
     </div>
   </section>
 

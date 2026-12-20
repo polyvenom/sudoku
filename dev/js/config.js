@@ -1,6 +1,6 @@
 // Live site: /sudoku/   Dev site: /sudoku/dev/  (same files; behaviour picked from the address)
 export const DEV = location.pathname.includes('/dev/');
-export const APP_VERSION = 'v15'; // keep in step with VERSION in sw.js
+export const APP_VERSION = 'v16'; // keep in step with VERSION in sw.js
 // Separate local storage and a separate save server for dev, so testing never touches real saves.
 export const PREFIX = DEV ? 'sdkdev' : 'sdk';
 const SERVER = 'https://desktop-cpe2b4h.tail3068ce.ts.net';

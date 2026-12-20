@@ -6,7 +6,7 @@ import { mergeData } from './merge.js';
 
 const SESSIONS_KEY = `${PREFIX}.sessions`;
 const ACTIVE_KEY = `${PREFIX}.active`;
-export const DATA_KEYS = ['settings', 'game', 'daily', 'stats', 'kitchen'];
+export const DATA_KEYS = ['settings', 'game', 'daily', 'stats', 'kitchen', 'kitchen2'];
 export const AVATARS = ['🌸', '🦊', '🐱', '🐼', '🦉', '🐢', '🌻', '🍓', '⭐', '🐝', '🐬', '🍀'];
 
 const read = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
@@ -32,6 +32,8 @@ function localData(id = activeId) {
 function writeLocal(data, id = activeId) {
   for (const n of DATA_KEYS) {
     const v = data[n];
+    // Save servers older than Kitchen 2 drop the 'kitchen2' key: never wipe local Kitchen 2 progress for that.
+    if ((v === null || v === undefined) && n === 'kitchen2') continue;
     if (v === null || v === undefined) localStorage.removeItem(`${PREFIX}.${id}.${n}`);
     else localStorage.setItem(`${PREFIX}.${id}.${n}`, v);
   }

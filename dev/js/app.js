@@ -4,6 +4,7 @@ import {
 import { APP_VERSION, DEV } from './config.js';
 import * as P from './profiles.js';
 import * as Kitchen from './kitchen.js';
+import * as Kitchen2 from './kitchen2.js';
 import { findHint } from './hints.js';
 import * as diag from './diag.js';
 
@@ -114,6 +115,7 @@ function showTab(tab) {
   if (tab === 'daily') renderDaily();
   if (tab === 'stats') renderStats();
   if (tab === 'kitchen') Kitchen.showMenu();
+  if (tab === 'kitchen2') Kitchen2.showMenu();
 }
 function showGameScreen() {
   document.body.classList.add('in-game');
@@ -996,6 +998,7 @@ $('app-version').textContent = APP_VERSION + (DEV ? ' DEV' : '');
 if (DEV) { document.title = 'Sudoku DEV'; document.body.classList.add('dev'); }
 renderProfileButton();
 Kitchen.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, confirmBox, haptic, leave: () => showTab('kitchen') });
+Kitchen2.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, confirmBox, haptic, home: () => showTab('home') });
 showTab('home');
 if (!P.active()) showWelcome(false);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

@@ -47,6 +47,10 @@ export function mergeData(local, remote) {
   // kitchen: furthest progress
   const lk = parse(local.kitchen) || {}, rk = parse(remote.kitchen) || {};
   out.kitchen = str({ ...rk, ...lk, level: Math.max(lk.level || 1, rk.level || 1), cleared: Math.max(lk.cleared || 0, rk.cleared || 0) });
+  // kitchen 2: furthest level, best stars per level, most decor per venue
+  const l2 = parse(local.kitchen2) || {}, r2 = parse(remote.kitchen2) || {};
+  const best = (a = {}, b = {}) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = Math.max(o[k] || 0, v || 0); return o; };
+  out.kitchen2 = str({ ...r2, ...l2, level: Math.max(l2.level || 1, r2.level || 1), cleared: Math.max(l2.cleared || 0, r2.cleared || 0), stars: best(l2.stars, r2.stars), decor: best(l2.decor, r2.decor) });
   for (const k of Object.keys(out)) if (out[k] === 'null' || out[k] === '{}') out[k] = local[k] ?? remote[k] ?? null;
   return out;
 }
