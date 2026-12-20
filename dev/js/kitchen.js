@@ -28,9 +28,16 @@ function loadData() {
 }
 const saveData = () => { localStorage.setItem(deps.keyFor('kitchen'), JSON.stringify(data)); deps.markDirty(); };
 
-// Warm the image cache so the first level doesn't pop in.
+// Decode every image up front and keep them referenced, so iOS keeps the decoded copies and
+// new <img> elements paint at once instead of flashing blank while they decode.
+const warm = [];
 function preload() {
-  for (const n of [...DISHES, ...CUSTOMERS, 'chef', 'sign-open', 'plant', 'stool']) { const i = new Image(); i.src = img(n); }
+  for (const n of [...DISHES, ...CUSTOMERS, 'chef', 'sign-open', 'plant', 'stool']) {
+    const i = new Image();
+    i.src = img(n);
+    if (i.decode) i.decode().catch(() => {});
+    warm.push(i);
+  }
 }
 
 // ---------- geometry ----------
@@ -195,7 +202,7 @@ function healthCheck() {
 function logEnd(result, reason = '') {
   if (!S || S.ended) return;
   S.ended = true;
-  diag.log('k_end', { result, reason, ...snapshot(), goal: S.goal, seed: S.seed, taps: S.taps });
+  diag.log('k_end', { result, reason, ...snapshot(), goal: S.goal, seed: S.seed, blanks: S.blanks || 0, taps: S.taps });
   diag.flush(`kitchen-${result}`);
 }
 
@@ -304,13 +311,47 @@ function seatNext(seat) {
   setTimeout(() => seat.el.classList.remove('arrive'), 400);
 }
 
+const laneItem = (t, k) => `<span class="li${k === 0 ? ' top' : ''}" style="--k:${k}">${dishImg(t)}</span>`;
+
+// Full build, once per level.
 function renderLanes() {
   const box = $('lanes');
-  box.innerHTML = S.lanes.map((lane, i) => {
-    const items = lane.slice(0, VISIBLE).map((t, k) => `<span class="li${k === 0 ? ' top' : ''}" style="--k:${k}">${dishImg(t)}</span>`).join('');
-    const more = lane.length > VISIBLE ? `<small class="more">+${lane.length - VISIBLE}</small>` : '';
-    return `<button class="lane${lane.length ? '' : ' empty'}" data-lane="${i}">${items}${more}</button>`;
-  }).join('');
+  box.innerHTML = S.lanes.map((lane, i) => `<button class="lane" data-lane="${i}">${lane.slice(0, VISIBLE).map(laneItem).join('')}<small class="more"></small></button>`).join('');
+  S.lanes.forEach((_, i) => laneMeta(i));
+}
+
+// After a tap: drop only the top dish and add the newly visible one at the back.
+// The other images stay in the page untouched (rebuilding all 25 on every tap made
+// iOS Safari repaint them blank while decoding, so the lanes flickered empty).
+function shiftLane(i) {
+  const el = $('lanes').children[i];
+  const items = el.querySelectorAll('.li');
+  if (items[0]) items[0].remove();
+  const lane = S.lanes[i];
+  if (lane.length >= VISIBLE) el.querySelector('.more').insertAdjacentHTML('beforebegin', laneItem(lane[VISIBLE - 1], VISIBLE - 1));
+  el.querySelectorAll('.li').forEach((li, k) => { li.style.setProperty('--k', k); li.classList.toggle('top', k === 0); });
+  laneMeta(i);
+  checkBlank(i);
+}
+
+function laneMeta(i) {
+  const el = $('lanes').children[i];
+  const n = S.lanes[i].length;
+  el.classList.toggle('empty', !n);
+  const more = el.querySelector('.more');
+  more.textContent = n > VISIBLE ? `+${n - VISIBLE}` : '';
+  more.style.display = n > VISIBLE ? '' : 'none';
+}
+
+// Diagnostics: a lane image that still isn't decoded shortly after a tap shows as a blank slot.
+function checkBlank(i) {
+  const s = S;
+  setTimeout(() => {
+    if (!S || S !== s || S.over) return;
+    const el = $('lanes').children[i];
+    const bad = [...el.querySelectorAll('.li img')].filter((im) => !im.complete || !im.naturalWidth).length;
+    if (bad) { S.blanks = (S.blanks || 0) + 1; if (S.blanks <= 20) diag.log('k_blank', { ms: ms(), lane: i, bad }); }
+  }, 150);
 }
 
 const used = () => S.slots.reduce((n, s) => n + (s ? 1 : 0), 0) + S.queue.length;
@@ -375,7 +416,7 @@ function tapLane(i) {
     fly.classList.add('waiting');
     layoutQueue();
   }, 320);
-  renderLanes();
+  shiftLane(i);
   renderHud();
 }
 

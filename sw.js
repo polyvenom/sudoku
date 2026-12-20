@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'v12'; // keep in step with APP_VERSION in js/config.js
+const VERSION = 'v13'; // keep in step with APP_VERSION in js/config.js
 // Live and dev share one origin, so cache names carry the scope and each only clears its own.
 const SCOPE = self.registration.scope;
 const CACHE = `sudoku-${VERSION}-${SCOPE}`;
