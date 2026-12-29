@@ -5,6 +5,7 @@ import { APP_VERSION, DEV } from './config.js';
 import * as P from './profiles.js';
 import * as Kitchen from './kitchen.js';
 import * as Kitchen2 from './kitchen2.js';
+import * as Buraco from './buraco.js';
 import { findHint } from './hints.js';
 import * as diag from './diag.js';
 
@@ -116,6 +117,7 @@ function showTab(tab) {
   if (tab === 'stats') renderStats();
   if (tab === 'kitchen') Kitchen.showMenu();
   if (tab === 'kitchen2') Kitchen2.showMenu();
+  if (tab === 'buraco') Buraco.showMenu();
 }
 function showGameScreen() {
   document.body.classList.add('in-game');
@@ -950,7 +952,7 @@ document.addEventListener('click', (e) => {
   if (t.dataset.themeOpt) { settings.theme = t.dataset.themeOpt; saveSettings(); applyTheme(); renderSettings(); }
 });
 $('backdrop').addEventListener('click', () => {
-  if (!$('modal-welcome').classList.contains('hidden') || !$('modal-kitchen').classList.contains('hidden') || !$('modal-lose').classList.contains('hidden') || !$('modal-win').classList.contains('hidden') || !$('modal-confirm').classList.contains('hidden')) return;
+  if (!$('modal-welcome').classList.contains('hidden') || !$('modal-kitchen').classList.contains('hidden') || !$('modal-buraco').classList.contains('hidden') || !$('modal-lose').classList.contains('hidden') || !$('modal-win').classList.contains('hidden') || !$('modal-confirm').classList.contains('hidden')) return;
   closeOverlays();
   if (G) render();
 });
@@ -999,6 +1001,7 @@ if (DEV) { document.title = 'Sudoku DEV'; document.body.classList.add('dev'); }
 renderProfileButton();
 Kitchen.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, confirmBox, haptic, leave: () => showTab('kitchen') });
 Kitchen2.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, confirmBox, haptic, home: () => showTab('home') });
+Buraco.init({ keyFor: P.keyFor, markDirty: P.markDirty, openModal, closeOverlays, toast, haptic, home: () => showTab('home') });
 showTab('home');
 if (!P.active()) showWelcome(false);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

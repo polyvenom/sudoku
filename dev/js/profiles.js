@@ -6,7 +6,9 @@ import { mergeData } from './merge.js';
 
 const SESSIONS_KEY = `${PREFIX}.sessions`;
 const ACTIVE_KEY = `${PREFIX}.active`;
-export const DATA_KEYS = ['settings', 'game', 'daily', 'stats', 'kitchen', 'kitchen2'];
+export const DATA_KEYS = ['settings', 'game', 'daily', 'stats', 'kitchen', 'kitchen2', 'buraco'];
+// Keys an older save server drops: never wipe the local copy just because the server has none.
+const KEEP_LOCAL = ['kitchen2', 'buraco'];
 export const AVATARS = ['🌸', '🦊', '🐱', '🐼', '🦉', '🐢', '🌻', '🍓', '⭐', '🐝', '🐬', '🍀'];
 
 const read = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
@@ -32,8 +34,7 @@ function localData(id = activeId) {
 function writeLocal(data, id = activeId) {
   for (const n of DATA_KEYS) {
     const v = data[n];
-    // Save servers older than Kitchen 2 drop the 'kitchen2' key: never wipe local Kitchen 2 progress for that.
-    if ((v === null || v === undefined) && n === 'kitchen2') continue;
+    if ((v === null || v === undefined) && KEEP_LOCAL.includes(n)) continue;
     if (v === null || v === undefined) localStorage.removeItem(`${PREFIX}.${id}.${n}`);
     else localStorage.setItem(`${PREFIX}.${id}.${n}`, v);
   }
@@ -190,7 +191,8 @@ export async function signOut(id) {
     if (getMeta().dirty) return 'Some progress has not reached the save server yet. Connect to the internet and try again.';
   }
   await api('POST', '/api/logout', {}, p.token, 3000);
-  for (const n of [...DATA_KEYS, 'meta']) localStorage.removeItem(`${PREFIX}.${id}.${n}`);
+  // Buraco stays on this phone: the save server may not store it yet, and signing back in finds it again.
+  for (const n of [...DATA_KEYS, 'meta']) if (n !== 'buraco') localStorage.removeItem(`${PREFIX}.${id}.${n}`);
   profiles = profiles.filter((x) => x.id !== id);
   saveSessions();
   if (id === activeId) {

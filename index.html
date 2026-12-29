@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/buraco.css">
 </head>
 <body>
 <div id="app">
@@ -50,6 +51,10 @@
       <button class="kitchen-card k2-card" data-tab-link="kitchen2">
         <span class="k-emoji"><span class="k2-sprite k2-face"></span></span>
         <span><b>Kitchen 2 <em class="k2-new">NEW</em></b><small>Take the food truck around the city</small></span>
+      </button>
+      <button class="kitchen-card buraco-card" data-tab-link="buraco" lang="pt-BR">
+        <span class="k-emoji"><span class="bc-fan"><i>A<br>♠&#xFE0E;</i><i>K<br>♥&#xFE0E;</i></span></span>
+        <span><b>Buraco <em class="k2-new">NOVO</em></b><small>Em dupla ou mano a mano</small></span>
       </button>
       <div class="home-summary" id="home-summary"></div>
       </div>
@@ -190,6 +195,26 @@
     </div>
   </section>
 
+  <!-- BURACO (own files: js/buraco.js, js/buraco-core.js, css/buraco.css; save key 'buraco') -->
+  <section class="screen hidden" id="screen-buraco" data-tab="buraco" lang="pt-BR">
+    <div id="b-menu" class="b-menu">
+      <header class="topbar"><button class="icon-btn" id="bm-back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1>Buraco</h1><div class="spacer"></div></header>
+      <div class="bm-body" id="bm-body"></div>
+    </div>
+    <div id="b-play" class="b-play hidden">
+      <header class="topbar"><button class="icon-btn" id="bp-back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="b-score" id="b-score"></div>
+        <button class="kp-report" id="bp-report" aria-label="Avisar um problema">🐞</button></header>
+      <div class="b-players" id="b-players"></div>
+      <div class="b-zone b-them"><div class="b-zt" id="b-them-t"></div><div class="b-melds" id="b-them"></div></div>
+      <div class="b-center" id="b-center"></div>
+      <div class="b-zone b-us"><div class="b-zt" id="b-us-t"></div><div class="b-melds" id="b-us"></div></div>
+      <div class="b-msg" id="b-msg" aria-live="polite"></div>
+      <div class="b-actions"><button id="b-sort"></button><button id="b-meld">Baixar</button><button id="b-discard">Descartar</button></div>
+      <div class="b-hand" id="b-hand"></div>
+    </div>
+  </section>
+
   <!-- GAME -->
   <section class="screen hidden" id="screen-game">
     <header class="topbar">
@@ -297,6 +322,9 @@
     <button class="btn btn-primary" id="mk-primary"></button>
     <button class="btn btn-ghost" id="mk-secondary"></button>
   </div>
+
+  <div class="modal hidden" id="modal-buraco" lang="pt-BR"></div>
+  <div class="sheet hidden" id="sheet-buraco" lang="pt-BR"></div>
 
   <div class="modal hidden" id="modal-win">
     <div class="win-burst" id="win-burst"></div>
