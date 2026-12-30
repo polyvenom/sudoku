@@ -66,7 +66,15 @@ body.in-game #screen-buraco { padding-bottom: calc(var(--safe-bottom) + 6px); ov
 .b-hand[data-rows='3'] .b-row + .b-row { margin-top: -22px; }
 .b-row .bcard { position: absolute; top: 0; } .b-row .bcard.sel { transform: translateY(-13px); box-shadow: 0 0 0 2.5px var(--gold2), 0 3px 8px rgba(0,0,0,.4); }
 
+/* aberto: the whole lixo in a row under the piles */
+.b-center:has(.b-open) { flex-wrap: wrap; row-gap: 5px; }
+.b-open { flex: 0 0 100%; height: 44px; display: flex; justify-content: center; color: #fff; }
+.b-open span:first-child { position: relative; height: 42px; display: block; }
+.b-open .bcard { position: absolute; top: 1px; }
+.b-open.can .bcard { box-shadow: 0 0 0 2px var(--gold2); }
+
 /* sheets + result */
+.b-all { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 16px; }
 .b-strip { display: inline-flex; } .b-strip .bcard + .bcard { margin-left: -9px; }
 .b-opts { display: flex; flex-direction: column; gap: 8px; } .b-opts button { background: var(--surface); border-radius: 14px; padding: 10px 14px; text-align: left; box-shadow: var(--shadow); } .b-opts small { display: block; color: var(--ink-2); font-size: 13px; margin-bottom: 6px; }
 .b-rules { font-size: 15px; line-height: 1.45; } .b-rules p { margin: 0 0 10px; } .b-rules table { width: 100%; border-collapse: collapse; margin: 0 0 12px; } .b-rules td { padding: 5px 0; border-bottom: 1px solid var(--line); } .b-rules td:last-child { text-align: right; font-weight: 650; }

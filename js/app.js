@@ -48,11 +48,12 @@ function fmtTime(ms) {
   return h ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
 }
 const fmtDateLong = (s) => { const d = parseDate(s); return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
-const DAILY_DIFF = ['hard', 'medium', 'medium', 'hard', 'medium', 'hard', 'hard']; // Sun..Sat (Thais: medium-hard only)
-const dailyDiffFor = (s) => DAILY_DIFF[parseDate(s).getDay()];
-// An unfinished daily from before a schedule change (e.g. an Expert started before v14 made
-// dailies Medium/Hard) is dropped, so that day restarts at its current difficulty.
-const dailyGame = (date) => { const r = daily[date]; return r && !r.done && r.game && r.game.diff === dailyDiffFor(date) ? r.game : null; };
+const DAILY_DIFF = 'medium'; // every day (Thais)
+// What to show for a date: a solved day keeps the difficulty it was solved at.
+const dailyDiffShown = (s) => diffById((daily[s] && daily[s].done && daily[s].diff) || DAILY_DIFF).name;
+// An unfinished daily from before a schedule change (e.g. a Hard started before v20 made
+// every daily Medium) is dropped, so that day restarts at its current difficulty.
+const dailyGame = (date) => { const r = daily[date]; return r && !r.done && r.game && r.game.diff === DAILY_DIFF ? r.game : null; };
 const randomSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0;
 
 function toast(msg, ms = 1800) {
@@ -183,7 +184,7 @@ async function playDaily(date) {
   if (rec && rec.done) { toast('Already completed ✓'); return; }
   if (dailyGame(date)) { G = dailyGame(date); enterGame(); return; }
   if (rec && rec.game) delete rec.game; // stale (old schedule): start over
-  const diff = dailyDiffFor(date);
+  const diff = DAILY_DIFF;
   const res = await withLoading(() => generate(diff, hashString(`daily:${date}`)));
   G = makeGame({ ...res, diff, kind: 'daily', date });
   daily[date] = { ...(daily[date] || {}), started: true };
@@ -606,7 +607,7 @@ function renderHome() {
   const t = todayStr();
   const rec = daily[t] || {};
   $('home-daily-date').textContent = fmtDateLong(t);
-  $('home-daily-diff').textContent = diffById(dailyDiffFor(t)).name;
+  $('home-daily-diff').textContent = dailyDiffShown(t);
   const streak = dailyStreak();
   $('home-daily-streak').textContent = streak ? `🔥 ${streak} day${streak > 1 ? 's' : ''} in a row` : '';
   $('home-daily-badge').textContent = rec.done ? '✅' : '';
@@ -655,7 +656,7 @@ function renderDaily() {
   const btn = $('cal-play');
   if (calSel && calSel.startsWith(`${calY}-${pad(calM + 1)}`)) {
     const rec = daily[calSel] || {};
-    const dn = diffById(dailyDiffFor(calSel)).name;
+    const dn = dailyDiffShown(calSel);
     info.textContent = rec.done
       ? `${fmtDateLong(calSel)} · ${dn} · solved in ${fmtTime(rec.time)}`
       : `${fmtDateLong(calSel)} · ${dn}`;

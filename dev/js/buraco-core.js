@@ -1,4 +1,4 @@
-// Buraco Fechado: rules + bots. Pure (no DOM); shared by js/buraco.js and tools/buraco-sim.mjs.
+// Buraco (fechado or aberto): rules + bots. Pure (no DOM); shared by js/buraco.js and tools/buraco-sim.mjs.
 // The whole match is one plain JSON object, so it can be saved after every move and resumed.
 //
 // Cards are numbers: 0-103 = two 52-card decks (suit * 13 + rank - 1), 104-107 = jokers (curingão).
@@ -16,7 +16,8 @@ export const points = (c) => { const r = rank(c); return r === 0 ? 20 : r === 1 
 export const label = (c) => (c >= 104 ? '★' : RANKS[rank(c)] + SUITS[suit(c)]);
 export const sum = (cards) => cards.reduce((t, c) => t + points(c), 0);
 
-export const DEFAULT_OPTS = { players: 4, sets: true, jokers: true, cleanOut: true };
+export const DEFAULT_OPTS = { players: 4, sets: true, jokers: true, cleanOut: true, open: false };
+// open = buraco aberto: the whole lixo is visible and may be taken without using its top card.
 
 // ---------- melds ----------
 // Best reading of a group of cards as one meld (clean first), or null.
@@ -88,6 +89,7 @@ export function startRound(m, seed) {
   m.melds = [[], []];
   m.took = [false, false];                 // team took its morto
   m.fresh = Array(n).fill(false);          // took the morto with a discard and has not played it yet
+  m.held = null;                           // aberto: a one-card lixo just taken cannot be discarded back this turn
   m.turn = m.starter;
   m.phase = 'draw';                        // draw | play | end
   m.result = null;
@@ -122,13 +124,16 @@ export function whyNot(m, idx, ids) {
   if (!ids.length || ids.some((c) => !hand.includes(c))) return 'cards';
   const melds = tryMeld(m, idx, ids);
   if (!melds) return 'meld';
-  return leaveOk(m, teamOf(m.turn), melds, hand.length - ids.length) ? null : 'empty';
+  const left = without(hand, ids);
+  if (left.length === 1 && left[0] === m.held) return 'held';
+  return leaveOk(m, teamOf(m.turn), melds, left.length) ? null : 'empty';
 }
-// Taking the lixo: its top card must be used at once, in a new meld with 2+ cards from the hand,
+// Taking the lixo. Aberto: the whole pile goes to the hand, nothing has to be used. Fechado: its top card must be used at once, in a new meld with 2+ cards from the hand,
 // or on one of the team's melds (a wild top card only in a new meld).
 export function whyNotLixo(m, idx, ids) {
   if (m.phase !== 'draw') return 'phase';
   if (!m.lixo.length) return 'empty-lixo';
+  if (m.opts.open) return idx === null && !ids.length ? null : 'phase';
   const top = m.lixo[m.lixo.length - 1];
   if (idx !== null && isWild(top)) return 'wild';
   const melds = tryMeld(m, idx, [...ids, top]);
@@ -139,6 +144,7 @@ export function whyNotLixo(m, idx, ids) {
 export function lixoOptions(m) {
   const out = [];
   if (m.phase !== 'draw' || !m.lixo.length) return out;
+  if (m.opts.open) return [{ idx: null, ids: [], meld: null }];
   const t = teamOf(m.turn), hand = m.hands[m.turn], top = m.lixo[m.lixo.length - 1];
   m.melds[t].forEach((x, i) => { if (!whyNotLixo(m, i, [])) out.push({ idx: i, ids: [], meld: tryMeld(m, i, [top])[i] }); });
   const seen = new Set();
@@ -165,6 +171,15 @@ export function draw(m) {
 export function takeLixo(m, idx, ids) {
   if (whyNotLixo(m, idx, ids)) return null;
   const p = m.turn, t = teamOf(p), top = m.lixo[m.lixo.length - 1];
+  if (m.opts.open) {
+    const all = m.lixo;
+    m.held = all.length === 1 ? top : null;
+    m.hands[p] = [...m.hands[p], ...all];
+    m.lixo = [];
+    m.fresh[p] = false;
+    m.phase = 'play';
+    return { k: 'lixo', p, top, cards: all, used: [], idx: null };
+  }
   m.melds[t] = tryMeld(m, idx, [...ids, top]);
   const got = m.lixo.slice(0, -1);
   m.hands[p] = [...without(m.hands[p], ids), ...got];
@@ -186,7 +201,8 @@ export function meld(m, idx, ids) {
 export function canDiscard(m) { return m.phase === 'play' && (m.hands[m.turn].length > 1 || canEmpty(m, teamOf(m.turn))); }
 export function discard(m, c) {
   const p = m.turn;
-  if (!canDiscard(m) || !m.hands[p].includes(c)) return null;
+  if (!canDiscard(m) || !m.hands[p].includes(c) || c === m.held) return null;
+  m.held = null;
   m.hands[p] = without(m.hands[p], [c]);
   m.lixo.push(c);
   const ev = checkEmpty(m, { k: 'discard', p, cards: [c] });
@@ -345,8 +361,9 @@ function neighbours(hand, c) {
 }
 function chooseDiscard(m) {
   const p = m.turn, t = teamOf(p), hand = m.hands[p];
-  let best = hand[0], bestCost = Infinity;
+  let best = hand.find((c) => c !== m.held), bestCost = Infinity;
   for (const c of hand) {
+    if (c === m.held) continue;
     let cost = neighbours(hand, c) * 3;
     if (isWild(c)) cost += 60;
     if (m.opts.sets && !isWild(c)) cost += (hand.filter((o) => o !== c && rank(o) === rank(c)).length) * 3;
@@ -358,7 +375,23 @@ function chooseDiscard(m) {
   }
   return best;
 }
+function chooseLixoOpen(m) { // worth it when enough of the pile can be used
+  const t = teamOf(m.turn), n = m.lixo.length;
+  if (!n) return null;
+  const all = [...m.hands[m.turn], ...m.lixo];
+  const runs = newMelds(m, all, false);
+  let v = 0;
+  for (const c of m.lixo) {
+    if (isWild(c)) v += 6;
+    else if (m.melds[t].some((x) => { const y = cleanAfter(m, x, c); return y && y.clean === x.clean; })) v += 5;
+    else if (runs.some((r) => r.includes(c))) v += 4;
+    else v -= 0.5;
+  }
+  const late = m.stock.length < 8 || m.hands[m.turn].length <= 3; // loose cards cost points / keep it from the morto
+  return v >= (late ? 8 : 4) ? { idx: null, ids: [] } : null;
+}
 function chooseLixo(m) {
+  if (m.opts.open) return chooseLixoOpen(m);
   const t = teamOf(m.turn), n = m.lixo.length;
   let best = null, bestV = 0;
   for (const o of lixoOptions(m)) {
